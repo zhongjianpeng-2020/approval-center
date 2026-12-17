@@ -1,0 +1,25 @@
+server:
+  port: 8080
+  servlet:
+    encoding:
+      charset: UTF-8
+      force: true
+
+spring:
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: "jdbc:mysql://127.0.0.1:3306/approval_center?useUnicode=true&characterEncoding=utf8&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai&rewriteBatchedStatements=true"
+    username: root
+    password: root
+    hikari:
+      minimum-idle: 2
+      maximum-pool-size: 10
+      connection-test-query: SELECT 1
+  sql:
+    init:
+      mode: never
+
+app:
+  init:
+    schema-script: classpath:db/mysql/schema.sql
+    data-script: classpath:db/mysql/data.sql

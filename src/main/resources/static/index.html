@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>审批中心</title>
+  <!-- 第三方 UMD 资产全部来自 /vendor/，禁止任何 CDN 引用（PLAN 0.3 C3） -->
+  <link rel="stylesheet" href="/vendor/element-ui/index.css">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <div id="app">
+    <div class="boot-loading"><i class="el-icon-loading"></i> 正在加载审批中心…</div>
+  </div>
+  <noscript>本系统需要启用浏览器 JavaScript。</noscript>
+
+  <script src="/vendor/vue/vue.min.js"></script>
+  <script src="/vendor/element-ui/index.js"></script>
+  <script src="/vendor/axios/axios.min.js"></script>
+
+  <script src="/js/utils.js"></script>
+  <script src="/js/api.js"></script>
+  <!-- 任务动作公共组件（转办 / 加签弹窗），必须先于 views 加载 -->
+  <script src="/js/components/task-actions.js"></script>
+  <script src="/js/views/login.js"></script>
+  <script src="/js/views/layout.js"></script>
+  <script src="/js/views/todo.js"></script>
+  <script src="/js/views/done.js"></script>
+  <script src="/js/views/cc.js"></script>
+  <script src="/js/views/start.js"></script>
+  <script src="/js/views/mine.js"></script>
+  <script src="/js/views/draft.js"></script>
+  <script src="/js/views/query.js"></script>
+  <script src="/js/views/delegate.js"></script>
+  <script src="/js/views/instance.js"></script>
+  <script src="/js/views/message.js"></script>
+  <script src="/js/views/designer.js"></script>
+  <script src="/js/views/template.js"></script>
+  <script src="/js/views/form.js"></script>
+  <script src="/js/views/user.js"></script>
+  <script src="/js/views/dept.js"></script>
+  <script src="/js/views/role.js"></script>
+  <script src="/js/views/menu.js"></script>
+  <script src="/js/views/dict.js"></script>
+  <script src="/js/views/report.js"></script>
+  <script src="/js/views/openapp.js"></script>
+  <script src="/js/views/callback.js"></script>
+  <script src="/js/views/log.js"></script>
+  <script src="/js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,625 @@
+{
+  "20261214060131-write-r1": {
+    "runId": "20261214060131",
+    "phase": "write",
+    "round": "1",
+    "base": "http://127.0.0.1:8080",
+    "durationMs": 60000,
+    "maxRequests": 2000,
+    "at": "2026-12-14T06:01:32.000Z",
+    "write": {
+      "summary": {
+        "label": "写:POST /api/v1/instances c=50 round=1",
+        "concurrency": 50,
+        "requests": 299,
+        "ok": 99,
+        "failed": 200,
+        "errorRate": 66.89,
+        "errorCodes": {
+          "ERR:socket-timeout": 200
+        },
+        "durationSec": 60.67,
+        "qps": 4.9,
+        "avgMs": 10123.8,
+        "p50Ms": 15005.8,
+        "p95Ms": 15017.9,
+        "p99Ms": 15018.5,
+        "maxMs": 15018.7
+      },
+      "consistency": {
+        "round": "1",
+        "concurrency": 50,
+        "successResponses": 99,
+        "createdRows": 99,
+        "instanceRowsBefore": 1,
+        "instanceRowsAfter": 172,
+        "deltaRows": 171,
+        "deltaEqualsCreated": false,
+        "distinctInstanceNo": 99,
+        "duplicateInstanceNo": 0,
+        "minSerial": 2,
+        "maxSerial": 100,
+        "lockTimeout50000count": 0,
+        "todoTotalAfter": 178,
+        "errorSample": [
+          {
+            "code": null,
+            "status": 0,
+            "msg": null,
+            "error": "socket-timeout"
+          },
+          {
+            "code": null,
+            "status": 0,
+            "msg": null,
+            "error": "socket-timeout"
+          },
+          {
+            "code": null,
+            "status": 0,
+            "msg": null,
+            "error": "socket-timeout"
+          },
+          {
+            "code": null,
+            "status": 0,
+            "msg": null,
+            "error": "socket-timeout"
+          },
+          {
+            "code": null,
+            "status": 0,
+            "msg": null,
+            "error": "socket-timeout"
+          }
+        ]
+      }
+    }
+  },
+  "20261214060446-write-r1": {
+    "runId": "20261214060446",
+    "phase": "write",
+    "round": "1",
+    "base": "http://127.0.0.1:8080",
+    "durationMs": 90000,
+    "maxRequests": 2000,
+    "at": "2026-12-14T06:04:46.841Z",
+    "write": {
+      "summary": {
+        "label": "写:POST /api/v1/instances c=50 round=1",
+        "concurrency": 50,
+        "requests": 2000,
+        "ok": 2000,
+        "failed": 0,
+        "errorRate": 0,
+        "errorCodes": {},
+        "durationSec": 3.62,
+        "qps": 551.9,
+        "avgMs": 89.6,
+        "p50Ms": 53.8,
+        "p95Ms": 334.5,
+        "p99Ms": 653.3,
+        "maxMs": 1025
+      },
+      "consistency": {
+        "round": "1",
+        "concurrency": 50,
+        "successResponses": 2000,
+        "createdRows": 2000,
+        "instanceRowsBefore": 3,
+        "instanceRowsAfter": 2003,
+        "deltaRows": 2000,
+        "deltaEqualsCreated": true,
+        "distinctInstanceNo": 2000,
+        "duplicateInstanceNo": 0,
+        "minSerial": 4,
+        "maxSerial": 2003,
+        "lockTimeout50000count": 0,
+        "todoTotalAfter": 2003,
+        "errorSample": []
+      }
+    }
+  },
+  "20261214060529-write-r2": {
+    "runId": "20261214060529",
+    "phase": "write",
+    "round": "2",
+    "base": "http://127.0.0.1:8080",
+    "durationMs": 90000,
+    "maxRequests": 2000,
+    "at": "2026-12-14T06:05:32.895Z",
+    "write": {
+      "summary": {
+        "label": "写:POST /api/v1/instances c=50 round=2",
+        "concurrency": 50,
+        "requests": 2000,
+        "ok": 2000,
+        "failed": 0,
+        "errorRate": 0,
+        "errorCodes": {},
+        "durationSec": 8.58,
+        "qps": 233.2,
+        "avgMs": 213.6,
+        "p50Ms": 130.1,
+        "p95Ms": 667.5,
+        "p99Ms": 1064.4,
+        "maxMs": 1700.6
+      },
+      "consistency": {
+        "round": "2",
+        "concurrency": 50,
+        "successResponses": 2000,
+        "createdRows": 2000,
+        "instanceRowsBefore": 2003,
+        "instanceRowsAfter": 4003,
+        "deltaRows": 2000,
+        "deltaEqualsCreated": true,
+        "distinctInstanceNo": 2000,
+        "duplicateInstanceNo": 0,
+        "minSerial": 2101,
+        "maxSerial": 4100,
+        "lockTimeout50000count": 0,
+        "todoTotalAfter": 4003,
+        "errorSample": []
+      }
+    }
+  },
+  "20261214060552-read-all": {
+    "runId": "20261214060552",
+    "phase": "read",
+    "round": "1",
+    "base": "http://127.0.0.1:8080",
+    "durationMs": 30000,
+    "maxRequests": 2000,
+    "at": "2026-12-14T06:05:52.926Z",
+    "read": {
+      "rows": [
+        {
+          "label": "读:GET /api/v1/instances/mine",
+          "concurrency": 10,
+          "requests": 2000,
+          "ok": 2000,
+          "failed": 0,
+          "errorRate": 0,
+          "errorCodes": {},
+          "durationSec": 1.52,
+          "qps": 1317.5,
+          "avgMs": 7.5,
+          "p50Ms": 4.7,
+          "p95Ms": 20.6,
+          "p99Ms": 32.8,
+          "maxMs": 175.3
+        },
+        {
+          "label": "读:GET /api/v1/instances/mine",
+          "concurrency": 50,
+          "requests": 2000,
+          "ok": 2000,
+          "failed": 0,
+          "errorRate": 0,
+          "errorCodes": {},
+          "durationSec": 2.58,
+          "qps": 776.4,
+          "avgMs": 64.2,
+          "p50Ms": 30.5,
+          "p95Ms": 277.3,
+          "p99Ms": 531.6,
+          "maxMs": 735.1
+        },
+        {
+          "label": "读:GET /api/v1/tasks/todo",
+          "concurrency": 50,
+          "requests": 2000,
+          "ok": 2000,
+          "failed": 0,
+          "errorRate": 0,
+          "errorCodes": {},
+          "durationSec": 16.33,
+          "qps": 122.5,
+          "avgMs": 404.1,
+          "p50Ms": 309.7,
+          "p95Ms": 1179.8,
+          "p99Ms": 1800.2,
+          "maxMs": 2776
+        },
+        {
+          "label": "读:GET /api/v1/tasks/todo",
+          "concurrency": 100,
+          "requests": 2000,
+          "ok": 2000,
+          "failed": 0,
+          "errorRate": 0,
+          "errorCodes": {},
+          "durationSec": 15.78,
+          "qps": 126.7,
+          "avgMs": 769.4,
+          "p50Ms": 705.9,
+          "p95Ms": 1485.6,
+          "p99Ms": 1920.6,
+          "maxMs": 2462.3
+        }
+      ],
+      "counts": {
+        "mineTotal": 4003,
+        "todoTotal": 4003
+      }
+    }
+  },
+  "20261214061251-read-all": {
+    "runId": "20261214061251",
+    "phase": "read",
+    "round": "1",
+    "base": "http://127.0.0.1:8080",
+    "durationMs": 30000,
+    "maxRequests": 2000,
+    "at": "2026-12-14T06:12:52.050Z",
+    "read": {
+      "rows": [
+        {
+          "label": "读:GET /api/v1/instances/mine",
+          "concurrency": 10,
+          "requests": 2000,
+          "ok": 2000,
+          "failed": 0,
+          "errorRate": 0,
+          "errorCodes": {},
+          "durationSec": 1.14,
+          "qps": 1755.9,
+          "avgMs": 5.6,
+          "p50Ms": 4,
+          "p95Ms": 9,
+          "p99Ms": 35,
+          "maxMs": 195.4
+        },
+        {
+          "label": "读:GET /api/v1/instances/mine",
+          "concurrency": 50,
+          "requests": 2000,
+          "ok": 2000,
+          "failed": 0,
+          "errorRate": 0,
+          "errorCodes": {},
+          "durationSec": 0.95,
+          "qps": 2098.6,
+          "avgMs": 23.7,
+          "p50Ms": 21,
+          "p95Ms": 39.3,
+          "p99Ms": 51,
+          "maxMs": 68.9
+        },
+        {
+          "label": "读:GET /api/v1/tasks/todo",
+          "concurrency": 50,
+          "requests": 2000,
+          "ok": 2000,
+          "failed": 0,
+          "errorRate": 0,
+          "errorCodes": {},
+          "durationSec": 13.84,
+          "qps": 144.5,
+          "avgMs": 342.9,
+          "p50Ms": 310.4,
+          "p95Ms": 657.2,
+          "p99Ms": 823.4,
+          "maxMs": 1244.8
+        },
+        {
+          "label": "读:GET /api/v1/tasks/todo",
+          "concurrency": 100,
+          "requests": 2000,
+          "ok": 2000,
+          "failed": 0,
+          "errorRate": 0,
+          "errorCodes": {},
+          "durationSec": 12.34,
+          "qps": 162.1,
+          "avgMs": 603.2,
+          "p50Ms": 549.4,
+          "p95Ms": 1164.6,
+          "p99Ms": 1523.9,
+          "maxMs": 2065.8
+        }
+      ],
+      "counts": {
+        "mineTotal": 4003,
+        "todoTotal": 4003
+      }
+    }
+  },
+  "20261214061404-write-r3": {
+    "runId": "20261214061404",
+    "phase": "write",
+    "round": "3",
+    "base": "http://127.0.0.1:8080",
+    "durationMs": 90000,
+    "maxRequests": 2000,
+    "at": "2026-12-14T06:14:04.489Z",
+    "write": {
+      "summary": {
+        "label": "写:POST /api/v1/instances c=50 round=3",
+        "concurrency": 50,
+        "requests": 2000,
+        "ok": 2000,
+        "failed": 0,
+        "errorRate": 0,
+        "errorCodes": {},
+        "durationSec": 2.95,
+        "qps": 678.4,
+        "avgMs": 73.3,
+        "p50Ms": 44,
+        "p95Ms": 225.4,
+        "p99Ms": 353.5,
+        "maxMs": 662.1
+      },
+      "consistency": {
+        "round": "3",
+        "concurrency": 50,
+        "successResponses": 2000,
+        "createdRows": 2000,
+        "instanceRowsBefore": 4003,
+        "instanceRowsAfter": 6003,
+        "deltaRows": 2000,
+        "deltaEqualsCreated": true,
+        "distinctInstanceNo": 2000,
+        "duplicateInstanceNo": 0,
+        "minSerial": 4101,
+        "maxSerial": 6100,
+        "lockTimeout50000count": 0,
+        "todoTotalAfter": 6003,
+        "errorSample": []
+      }
+    }
+  },
+  "20261214061422-read-all": {
+    "runId": "20261214061422",
+    "phase": "read",
+    "round": "1",
+    "base": "http://127.0.0.1:8080",
+    "durationMs": 30000,
+    "maxRequests": 2000,
+    "at": "2026-12-14T06:14:22.742Z",
+    "read": {
+      "rows": [
+        {
+          "label": "读:GET /api/v1/instances/mine",
+          "concurrency": 10,
+          "requests": 2000,
+          "ok": 2000,
+          "failed": 0,
+          "errorRate": 0,
+          "errorCodes": {},
+          "durationSec": 0.43,
+          "qps": 4618.9,
+          "avgMs": 2.1,
+          "p50Ms": 1.4,
+          "p95Ms": 3.1,
+          "p99Ms": 20.6,
+          "maxMs": 93.5
+        },
+        {
+          "label": "读:GET /api/v1/instances/mine",
+          "concurrency": 50,
+          "requests": 2000,
+          "ok": 2000,
+          "failed": 0,
+          "errorRate": 0,
+          "errorCodes": {},
+          "durationSec": 0.32,
+          "qps": 6250,
+          "avgMs": 7.9,
+          "p50Ms": 7.2,
+          "p95Ms": 13.8,
+          "p99Ms": 15.8,
+          "maxMs": 17.5
+        },
+        {
+          "label": "读:GET /api/v1/tasks/todo",
+          "concurrency": 50,
+          "requests": 464,
+          "ok": 464,
+          "failed": 0,
+          "errorRate": 0,
+          "errorCodes": {},
+          "durationSec": 33.68,
+          "qps": 13.8,
+          "avgMs": 3434.6,
+          "p50Ms": 3302.4,
+          "p95Ms": 5786.5,
+          "p99Ms": 7537.3,
+          "maxMs": 9756.7
+        },
+        {
+          "label": "读:GET /api/v1/tasks/todo",
+          "concurrency": 100,
+          "requests": 471,
+          "ok": 462,
+          "failed": 9,
+          "errorRate": 1.91,
+          "errorCodes": {
+            "ERR:socket-timeout": 9
+          },
+          "durationSec": 37.74,
+          "qps": 12.5,
+          "avgMs": 7200.7,
+          "p50Ms": 6978.4,
+          "p95Ms": 13542.4,
+          "p99Ms": 15005.6,
+          "maxMs": 15036.8
+        }
+      ],
+      "counts": {
+        "mineTotal": 6003,
+        "todoTotal": 6003
+      }
+    }
+  },
+  "20261214061800-write-r1": {
+    "runId": "20261214061800",
+    "phase": "write",
+    "round": "1",
+    "base": "http://127.0.0.1:8080",
+    "durationMs": 90000,
+    "maxRequests": 2000,
+    "at": "2026-12-14T06:18:02.127Z",
+    "write": {
+      "summary": {
+        "label": "写:POST /api/v1/instances c=50 round=1",
+        "concurrency": 50,
+        "requests": 2000,
+        "ok": 2000,
+        "failed": 0,
+        "errorRate": 0,
+        "errorCodes": {},
+        "durationSec": 7.93,
+        "qps": 252.3,
+        "avgMs": 196.9,
+        "p50Ms": 140.3,
+        "p95Ms": 544,
+        "p99Ms": 1021.4,
+        "maxMs": 1181.2
+      },
+      "consistency": {
+        "round": "1",
+        "concurrency": 50,
+        "successResponses": 2000,
+        "createdRows": 2000,
+        "instanceRowsBefore": 0,
+        "instanceRowsAfter": 2000,
+        "deltaRows": 2000,
+        "deltaEqualsCreated": true,
+        "distinctInstanceNo": 2000,
+        "duplicateInstanceNo": 0,
+        "minSerial": 1,
+        "maxSerial": 2000,
+        "lockTimeout50000count": 0,
+        "todoTotalAfter": 2000,
+        "errorSample": []
+      }
+    }
+  },
+  "20261214061846-write-r2": {
+    "runId": "20261214061846",
+    "phase": "write",
+    "round": "2",
+    "base": "http://127.0.0.1:8080",
+    "durationMs": 90000,
+    "maxRequests": 2000,
+    "at": "2026-12-14T06:18:48.127Z",
+    "write": {
+      "summary": {
+        "label": "写:POST /api/v1/instances c=50 round=2",
+        "concurrency": 50,
+        "requests": 2000,
+        "ok": 2000,
+        "failed": 0,
+        "errorRate": 0,
+        "errorCodes": {},
+        "durationSec": 8.58,
+        "qps": 233.1,
+        "avgMs": 213.2,
+        "p50Ms": 135.2,
+        "p95Ms": 685.2,
+        "p99Ms": 1412.2,
+        "maxMs": 2066.3
+      },
+      "consistency": {
+        "round": "2",
+        "concurrency": 50,
+        "successResponses": 2000,
+        "createdRows": 2000,
+        "instanceRowsBefore": 2000,
+        "instanceRowsAfter": 4000,
+        "deltaRows": 2000,
+        "deltaEqualsCreated": true,
+        "distinctInstanceNo": 2000,
+        "duplicateInstanceNo": 0,
+        "minSerial": 2001,
+        "maxSerial": 4000,
+        "lockTimeout50000count": 0,
+        "todoTotalAfter": 4000,
+        "errorSample": []
+      }
+    }
+  },
+  "20261214061858-read-all": {
+    "runId": "20261214061858",
+    "phase": "read",
+    "round": "1",
+    "base": "http://127.0.0.1:8080",
+    "durationMs": 30000,
+    "maxRequests": 2000,
+    "at": "2026-12-14T06:18:58.611Z",
+    "read": {
+      "rows": [
+        {
+          "label": "读:GET /api/v1/instances/mine",
+          "concurrency": 10,
+          "requests": 2000,
+          "ok": 2000,
+          "failed": 0,
+          "errorRate": 0,
+          "errorCodes": {},
+          "durationSec": 2.53,
+          "qps": 789.9,
+          "avgMs": 12.4,
+          "p50Ms": 10.6,
+          "p95Ms": 23.3,
+          "p99Ms": 36.9,
+          "maxMs": 184.9
+        },
+        {
+          "label": "读:GET /api/v1/instances/mine",
+          "concurrency": 50,
+          "requests": 2000,
+          "ok": 2000,
+          "failed": 0,
+          "errorRate": 0,
+          "errorCodes": {},
+          "durationSec": 2.08,
+          "qps": 959.2,
+          "avgMs": 51.8,
+          "p50Ms": 50.2,
+          "p95Ms": 77.3,
+          "p99Ms": 84.9,
+          "maxMs": 89.6
+        },
+        {
+          "label": "读:GET /api/v1/tasks/todo",
+          "concurrency": 50,
+          "requests": 2000,
+          "ok": 2000,
+          "failed": 0,
+          "errorRate": 0,
+          "errorCodes": {},
+          "durationSec": 16.93,
+          "qps": 118.2,
+          "avgMs": 418.2,
+          "p50Ms": 381.4,
+          "p95Ms": 826.9,
+          "p99Ms": 1056.5,
+          "maxMs": 1500.3
+        },
+        {
+          "label": "读:GET /api/v1/tasks/todo",
+          "concurrency": 100,
+          "requests": 2000,
+          "ok": 2000,
+          "failed": 0,
+          "errorRate": 0,
+          "errorCodes": {},
+          "durationSec": 18.89,
+          "qps": 105.8,
+          "avgMs": 926,
+          "p50Ms": 810.1,
+          "p95Ms": 2021.6,
+          "p99Ms": 2604.9,
+          "maxMs": 3527.1
+        }
+      ],
+      "counts": {
+        "mineTotal": 4000,
+        "todoTotal": 4000
+      }
+    }
+  }
+}

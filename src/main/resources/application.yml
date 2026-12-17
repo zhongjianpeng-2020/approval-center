@@ -1,0 +1,87 @@
+server:
+  port: 8080
+  servlet:
+    encoding:
+      charset: UTF-8
+      force: true
+
+spring:
+  application:
+    name: approval-center
+  profiles:
+    active: h2
+  servlet:
+    multipart:
+      enabled: true
+      # 单文件上限 25MB、单请求 30MB：业务 20MB 上限由 FileServiceImpl 校验并返回 40001
+      max-file-size: 25MB
+      max-request-size: 30MB
+  datasource:
+    driver-class-name: org.h2.Driver
+    # H2 1.4.195 文件库，MODE=MySQL；DATABASE_TO_UPPER=FALSE 保证标识符小写（PLAN 2.4）
+    url: jdbc:h2:file:./data/approval;MODE=MySQL;DATABASE_TO_UPPER=FALSE;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    username: sa
+    password: ""
+    hikari:
+      minimum-idle: 2
+      maximum-pool-size: 10
+      connection-test-query: SELECT 1
+  # FIND-1：H2 Web 控制台默认关闭，任何能访问端口的人都进不了库（application-dev.yml 才打开）
+  h2:
+    console:
+      enabled: false
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: GMT+8
+    serialization:
+      write-dates-as-timestamps: false
+  mvc:
+    throw-exception-if-no-handler-found: true
+  web:
+    resources:
+      static-locations: classpath:/static/,file:./web/
+  sql:
+    init:
+      # 建表与演示数据统一由 com.ac.common.init.DataInitializer 幂等装载
+      mode: never
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
+  global-config:
+    banner: false
+    db-config:
+      id-type: assign_id
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+app:
+  # 附件物理存储（本机磁盘，按 yyyyMM 分目录；不需要对象存储/MinIO）
+  file:
+    storage-root: ./data/uploads
+  init:
+    schema-script: classpath:db/h2/schema.sql
+    data-script: classpath:db/h2/data.sql
+  # 开放平台（/open/**）：第三方 HMAC-SHA256 签名鉴权 + 审批结果回调
+  open:
+    # /open/v1 发起实例时使用的绑定发起人（V1 简化：默认 admin 1001）；
+    # 可按应用覆盖：在 sys_config 写 open.app.<appKey>.user-id
+    initiator-user-id: 1001
+    callback:
+      # 失败重试扫描：每 30 秒扫一次 next_retry_time，按 1/5/30 分钟退避
+      scan-interval-ms: 30000
+      initial-delay-ms: 10000
+
+logging:
+  charset:
+    console: UTF-8
+    file: UTF-8
+  level:
+    root: info
+    # P0-1：压测默认 info。debug 会把每次请求的全部 SQL 与参数打到日志（4 分钟 81 MB），
+    # 生产与压测都不应默认开启；排障时用 --logging.level.com.ac=debug 临时打开。
+    com.ac: info
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%X{traceId:-}] %logger{40} - %msg%n"

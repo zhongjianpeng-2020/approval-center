@@ -1,0 +1,21 @@
+# 开发（dev）环境：唯一允许打开 H2 Web 控制台的地方（FIND-1）。
+# 启动：java -jar target/approval-center-1.0.0.jar --spring.profiles.active=dev
+# 打开：http://127.0.0.1:8080/h2-console/
+#   JDBC URL: jdbc:h2:file:./data/approval;MODE=MySQL;DATABASE_TO_UPPER=FALSE
+#   用户名 sa，口令留空
+#
+# 说明：控制台开与关用「配置文件控制」而非 @Profile ——
+#   application.yml 显式 enabled: false，本文件 enabled: true，
+#   拦截器排除项 /h2-console/** 由 app.h2-console.allow 开关（默认 false，本文件 true），
+#   这样生产包不带任何 dev 分支代码，也不会因为少传一个参数而重新暴露控制台。
+spring:
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+      settings:
+        web-allow-others: false
+
+app:
+  h2-console:
+    allow: true

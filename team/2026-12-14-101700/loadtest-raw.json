@@ -1,0 +1,384 @@
+{
+  "20261214041214-probe": {
+    "runId": "20261214041214",
+    "base": "http://127.0.0.1:8080",
+    "durationMs": 30000,
+    "maxRequests": 2000,
+    "phase": "probe",
+    "startedAt": "2026-12-14T04:12:14.339Z",
+    "jdk": "1.8.0_503",
+    "app": "approval-center-1.0.0.jar",
+    "db": "H2 1.4.195 file ./data/approval",
+    "host": "single node",
+    "login": {
+      "submitter": "1004/wang.fang",
+      "approver": "1002/zhang.lei",
+      "tokenType": "Bearer",
+      "expiresIn": 7200
+    },
+    "probe": {
+      "instId": "2132327785346060290",
+      "taskId": "2132327785346060292",
+      "taskIds": [
+        "2132327785346060292"
+      ]
+    },
+    "finishedAt": "2026-12-14T04:12:15.599Z"
+  },
+  "R1clean-approve,read": {
+    "runId": "R1clean",
+    "base": "http://127.0.0.1:8080",
+    "durationMs": 30000,
+    "maxRequests": 2000,
+    "phase": "approve,read",
+    "startedAt": "2026-12-14T04:30:44.895Z",
+    "jdk": "1.8.0_503",
+    "app": "approval-center-1.0.0.jar",
+    "db": "H2 1.4.195 file ./data/approval",
+    "host": "single node",
+    "login": {
+      "submitter": "1004/wang.fang",
+      "approver": "1002/zhang.lei",
+      "tokenType": "Bearer",
+      "expiresIn": 7200
+    },
+    "approve": {
+      "seed": {
+        "instanceId": "2132332445855350787",
+        "instanceNo": "AP20261214000001",
+        "taskId": "2132332445922459651"
+      },
+      "concurrency": 10,
+      "responseCodes": [
+        0,
+        61004,
+        61004,
+        61004,
+        61004,
+        61004,
+        61004,
+        61004,
+        61004,
+        61004
+      ],
+      "successCount": 1,
+      "handled61004Count": 9,
+      "otherCount": 0,
+      "passOnlyOneSuccess": true,
+      "passRest61004": true,
+      "before": {
+        "status": 1,
+        "currentNode": "n_leader",
+        "records": 1,
+        "currentTasks": 1
+      },
+      "after": {
+        "status": 1,
+        "currentNode": "n_hr",
+        "currentNodeName": "人事审批",
+        "records": 2,
+        "currentTasks": 1
+      },
+      "approveRecordsAtLeader": 1,
+      "distinctTaskIdsInLeaderApprove": 1,
+      "recordDelta": 1,
+      "advancedExactlyOneNode": true,
+      "passNoDuplicateTrace": true,
+      "passSinglePendingTask": true,
+      "currentTasks": [
+        {
+          "taskId": "2132332447260442626",
+          "nodeCode": "n_hr",
+          "assigneeId": "1003"
+        }
+      ],
+      "recordsAll": [
+        {
+          "nodeCode": "n_start",
+          "action": "SUBMIT",
+          "operatorName": "王芳"
+        },
+        {
+          "nodeCode": "n_leader",
+          "action": "APPROVE",
+          "operatorName": "张雷"
+        }
+      ],
+      "pass": true
+    },
+    "read": [
+      {
+        "label": "读:GET /api/v1/tasks/todo",
+        "requests": 2000,
+        "ok": 2000,
+        "failed": 0,
+        "errorRate": 0,
+        "errorCodes": {},
+        "durationSec": 3.37,
+        "qps": 594,
+        "avgMs": 16.7,
+        "p50Ms": 12.1,
+        "p95Ms": 38.5,
+        "p99Ms": 60.6,
+        "maxMs": 198.6,
+        "minMs": 5.1,
+        "concurrency": 10
+      },
+      {
+        "label": "读:GET /api/v1/instances/mine",
+        "requests": 2000,
+        "ok": 2000,
+        "failed": 0,
+        "errorRate": 0,
+        "errorCodes": {},
+        "durationSec": 2.27,
+        "qps": 883,
+        "avgMs": 11.2,
+        "p50Ms": 10.1,
+        "p95Ms": 20,
+        "p99Ms": 29.7,
+        "maxMs": 45.9,
+        "minMs": 4.3,
+        "concurrency": 10
+      },
+      {
+        "label": "读:GET /api/v1/tasks/todo",
+        "requests": 2000,
+        "ok": 2000,
+        "failed": 0,
+        "errorRate": 0,
+        "errorCodes": {},
+        "durationSec": 1.74,
+        "qps": 1149.4,
+        "avgMs": 43.2,
+        "p50Ms": 40.7,
+        "p95Ms": 66.3,
+        "p99Ms": 91.8,
+        "maxMs": 138.4,
+        "minMs": 12,
+        "concurrency": 50
+      },
+      {
+        "label": "读:GET /api/v1/instances/mine",
+        "requests": 2000,
+        "ok": 2000,
+        "failed": 0,
+        "errorRate": 0,
+        "errorCodes": {},
+        "durationSec": 2.05,
+        "qps": 973.7,
+        "avgMs": 51,
+        "p50Ms": 48.3,
+        "p95Ms": 79.5,
+        "p99Ms": 110.5,
+        "maxMs": 175.5,
+        "minMs": 17.8,
+        "concurrency": 50
+      },
+      {
+        "label": "读:GET /api/v1/tasks/todo",
+        "requests": 2000,
+        "ok": 2000,
+        "failed": 0,
+        "errorRate": 0,
+        "errorCodes": {},
+        "durationSec": 1.45,
+        "qps": 1382.2,
+        "avgMs": 71.4,
+        "p50Ms": 70,
+        "p95Ms": 103.4,
+        "p99Ms": 119.5,
+        "maxMs": 148.9,
+        "minMs": 24.2,
+        "concurrency": 100
+      },
+      {
+        "label": "读:GET /api/v1/instances/mine",
+        "requests": 2000,
+        "ok": 2000,
+        "failed": 0,
+        "errorRate": 0,
+        "errorCodes": {},
+        "durationSec": 1.49,
+        "qps": 1339.6,
+        "avgMs": 73.4,
+        "p50Ms": 72.4,
+        "p95Ms": 103.4,
+        "p99Ms": 118.9,
+        "maxMs": 136.2,
+        "minMs": 16.1,
+        "concurrency": 100
+      },
+      {
+        "label": "读:GET /api/v1/tasks/todo",
+        "requests": 2000,
+        "ok": 2000,
+        "failed": 0,
+        "errorRate": 0,
+        "errorCodes": {},
+        "durationSec": 1.3,
+        "qps": 1537.3,
+        "avgMs": 126.5,
+        "p50Ms": 126.1,
+        "p95Ms": 181.6,
+        "p99Ms": 212.3,
+        "maxMs": 265.5,
+        "minMs": 25.3,
+        "concurrency": 200
+      },
+      {
+        "label": "读:GET /api/v1/instances/mine",
+        "requests": 2000,
+        "ok": 2000,
+        "failed": 0,
+        "errorRate": 0,
+        "errorCodes": {},
+        "durationSec": 1.61,
+        "qps": 1238.4,
+        "avgMs": 157.3,
+        "p50Ms": 155.4,
+        "p95Ms": 219.5,
+        "p99Ms": 256.8,
+        "maxMs": 294.9,
+        "minMs": 44.5,
+        "concurrency": 200
+      }
+    ],
+    "readDataset": {
+      "mineTotal": 1,
+      "todoTotal": 0
+    },
+    "finishedAt": "2026-12-14T04:31:02.838Z"
+  },
+  "R2clean-write,degrade": {
+    "runId": "R2clean",
+    "base": "http://127.0.0.1:8080",
+    "durationMs": 30000,
+    "maxRequests": 2000,
+    "phase": "write,degrade",
+    "startedAt": "2026-12-14T04:31:52.576Z",
+    "jdk": "1.8.0_503",
+    "app": "approval-center-1.0.0.jar",
+    "db": "H2 1.4.195 file ./data/approval",
+    "host": "single node",
+    "login": {
+      "submitter": "1004/wang.fang",
+      "approver": "1002/zhang.lei",
+      "tokenType": "Bearer",
+      "expiresIn": 7200
+    },
+    "write": [
+      {
+        "label": "写:POST /api/v1/instances (title 唯一)",
+        "requests": 2000,
+        "ok": 2000,
+        "failed": 0,
+        "errorRate": 0,
+        "errorCodes": {},
+        "durationSec": 8.27,
+        "qps": 241.8,
+        "avgMs": 40.9,
+        "p50Ms": 5.4,
+        "p95Ms": 228.2,
+        "p99Ms": 774.2,
+        "maxMs": 1381.9,
+        "minMs": 1.5,
+        "concurrency": 10
+      },
+      {
+        "label": "写:POST /api/v1/instances (title 唯一)",
+        "requests": 232,
+        "ok": 182,
+        "failed": 50,
+        "errorRate": 21.55,
+        "errorCodes": {
+          "ERR:socket-timeout": 50
+        },
+        "durationSec": 3698.05,
+        "qps": 0.1,
+        "avgMs": 796991.5,
+        "p50Ms": 121,
+        "p95Ms": 3697615.2,
+        "p99Ms": 3697932.9,
+        "maxMs": 3698035.6,
+        "minMs": 21.9,
+        "concurrency": 50
+      }
+    ],
+    "writeConsistency": [
+      {
+        "phase": "写:POST /api/v1/instances (title 唯一)",
+        "concurrency": 10,
+        "successResponses": 2000,
+        "createdRows": 2000,
+        "instanceRowsBeforePhase": 1,
+        "instanceRowsAfterPhase": 2001,
+        "deltaRows": 2000,
+        "deltaEqualsCreated": true,
+        "distinctInstanceNo": 2000,
+        "distinctTitle": 2000,
+        "duplicateInstanceNo": 0,
+        "duplicateTitle": 0,
+        "todoTotalAfter": 2000
+      },
+      {
+        "phase": "写:POST /api/v1/instances (title 唯一)",
+        "concurrency": 50,
+        "successResponses": 182,
+        "createdRows": 182,
+        "instanceRowsBeforePhase": 2001,
+        "instanceRowsAfterPhase": 2199,
+        "deltaRows": 198,
+        "deltaEqualsCreated": false,
+        "distinctInstanceNo": 182,
+        "distinctTitle": 182,
+        "duplicateInstanceNo": 0,
+        "duplicateTitle": 0,
+        "todoTotalAfter": 2201
+      }
+    ],
+    "writeTotalCheck": {
+      "instanceRowsBefore": 1,
+      "instanceRowsFinal": 2203,
+      "totalCreated": 2182,
+      "deltaEqualsTotalCreated": false
+    },
+    "degrade": [
+      {
+        "label": "seq:GET /api/v1/instances/mine",
+        "requests": 30,
+        "ok": 30,
+        "failed": 0,
+        "errorRate": 0,
+        "errorCodes": {},
+        "durationSec": 1.78,
+        "qps": 16.8,
+        "avgMs": 59.4,
+        "p50Ms": 59.2,
+        "p95Ms": 97.9,
+        "p99Ms": 101.2,
+        "maxMs": 101.2,
+        "minMs": 21,
+        "concurrency": 1
+      },
+      {
+        "label": "seq:GET /api/v1/tasks/todo",
+        "requests": 30,
+        "ok": 30,
+        "failed": 0,
+        "errorRate": 0,
+        "errorCodes": {},
+        "durationSec": 0.49,
+        "qps": 61.4,
+        "avgMs": 16.3,
+        "p50Ms": 13.1,
+        "p95Ms": 50.8,
+        "p99Ms": 65,
+        "maxMs": 65,
+        "minMs": 10.5,
+        "concurrency": 1
+      }
+    ],
+    "finishedAt": "2026-12-14T05:33:41.890Z"
+  }
+}

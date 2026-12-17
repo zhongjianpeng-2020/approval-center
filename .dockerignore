@@ -1,0 +1,15 @@
+target/
+data/
+logs/
+.idea/
+.git/
+.tmp/
+.probe/
+.cc-safety-net/
+team/
+docs/
+scripts/
+*.log
+*.md
+Dockerfile
+.dockerignore

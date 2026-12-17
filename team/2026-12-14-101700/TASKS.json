@@ -1,0 +1,246 @@
+[
+  {
+    "id": "BE-01",
+    "title": "工程骨架与公共层（Maven 单模块、统一响应、异常、traceId、MyBatis-Plus 配置、离线依赖探测）",
+    "owner": "backend",
+    "dependsOn": [],
+    "acceptance": "mvn -o 依赖解析通过并产出 target/approval-center-1.0.0.jar；默认 profile=h2 启动无异常；GET /api/v1/ping 返回 {code:0,msg:\"success\",data:\"pong\",traceId:非空} 且响应头含 X-Trace-Id；未捕获异常返回 code=50000 且 msg 不含堆栈；分页插件与逻辑删除已生效（SELECT 自动带 deleted=0）。若 mybatis-plus 离线不可用，按 PLAN 0.4 R1 降级为 spring-jdbc 并在 docs/RUN.md 记录。",
+    "verify": "cd 仓库根 && mvn -o -DskipTests package；启动 java -jar target/approval-center-1.0.0.jar --spring.profiles.active=h2；curl -s -i http://127.0.0.1:8080/api/v1/ping 检查 body code=0 与响应头 X-Trace-Id",
+    "changedPathsHint": [
+      "pom.xml",
+      "src/main/java/com/ac/ApprovalCenterApplication.java",
+      "src/main/java/com/ac/common/**",
+      "src/main/resources/application.yml"
+    ]
+  },
+  {
+    "id": "BE-02",
+    "title": "数据库双脚本（MySQL/H2）与幂等初始化数据装载器",
+    "owner": "backend",
+    "dependsOn": [
+      "BE-01"
+    ],
+    "acceptance": "首次启动自动建 13 张表并装载 PLAN 2.5 全部演示数据（3 部门/5 用户/3 角色/23 菜单/8 字典/1 表单/1 已发布流程）；二次启动不重复插入且无 SQL 异常；db/h2/schema.sql 是 db/mysql/schema.sql 按 PLAN 2.4 规则 H1-H8 的机械转换，表数、列数、索引名一一对应；5 个演示口令摘要由 PasswordCli 生成且写入 data.sql。",
+    "verify": "启动后停止再启动，日志无 SQL 异常；用 H2 shell 或接口核对 SELECT COUNT(*) FROM sys_user=5、sys_menu=15、sys_dict=8、flow_model=1；diff 两套脚本的表名集合一致",
+    "changedPathsHint": [
+      "src/main/resources/db/mysql/schema.sql",
+      "src/main/resources/db/mysql/data.sql",
+      "src/main/resources/db/h2/schema.sql",
+      "src/main/resources/db/h2/data.sql",
+      "src/main/java/com/ac/common/init/**",
+      "src/main/java/com/ac/common/util/PasswordCli.java"
+    ]
+  },
+  {
+    "id": "BE-03",
+    "title": "登录鉴权与权限拦截（PBKDF2 口令、HMAC 令牌、@RequirePerm、401/403 映射）",
+    "owner": "backend",
+    "dependsOn": [
+      "BE-02"
+    ],
+    "acceptance": "POST /api/v1/auth/login 用 admin/Admin@123 返回 token 与 user 基本信息；错误口令 40101；停用账号 40102；无 token 访问 /api/v1/users 返回 40100；带 token 访问 /api/v1/auth/userinfo 返回 roles 与 perms 数组（admin 的 perms 为单个星号通配；非管理员按 sys_role_menu 展开具体标识，wang.fang 仅 apv:task:list/apv:instance:list/apv:instance:add/apv:task:approve/apv:instance:withdraw）；无对应权限标识的账号访问返回 40300；令牌 2 小时过期后返回 40100。",
+    "verify": "curl -s -X POST http://127.0.0.1:8080/api/v1/auth/login -H 'Content-Type: application/json' -d '{\"username\":\"admin\",\"password\":\"Admin@123\"}'；取 token 后 GET /api/v1/auth/userinfo；再不带 token GET /api/v1/users 校验 40100；用 wang.fang 账号访问 /api/v1/users 校验 40300",
+    "changedPathsHint": [
+      "src/main/java/com/ac/common/security/**",
+      "src/main/java/com/ac/system/controller/AuthController.java",
+      "src/main/java/com/ac/system/service/AuthService.java",
+      "src/main/java/com/ac/system/service/impl/AuthServiceImpl.java",
+      "src/main/java/com/ac/system/dto/LoginReq.java",
+      "src/main/java/com/ac/system/dto/LoginResp.java",
+      "src/main/java/com/ac/system/dto/UserInfoResp.java"
+    ]
+  },
+  {
+    "id": "BE-04",
+    "title": "系统管理接口（用户 CRUD/重置口令、部门树、角色、菜单树、字典）",
+    "owner": "backend",
+    "dependsOn": [
+      "BE-03"
+    ],
+    "acceptance": "PLAN 3.3 第 5-14 号接口按契约返回；用户分页支持 keyword/deptId/status 且返回 deptName、roleIds、roleNames；新建用户后该账号可登录；DELETE 后该账号登录返回 40102；GET /depts/tree 返回 2 层树（1 个根 + 2 子）；GET /dicts/leave_type 返回 4 项且含 dictCode/dictLabel/sortNo；username 重复返回 40900。",
+    "verify": "以 admin token 依次执行：GET /api/v1/users?pageNum=1&pageSize=10；POST /api/v1/users 建 test01；用 test01 登录成功；DELETE /api/v1/users/{id} 后再登录得到 40102；GET /api/v1/depts/tree 与 /api/v1/dicts/leave_type 校验结构",
+    "changedPathsHint": [
+      "src/main/java/com/ac/system/**"
+    ]
+  },
+  {
+    "id": "BE-05",
+    "title": "表单定义接口（列表/详情/新增/修改/发布，Schema 校验）",
+    "owner": "backend",
+    "dependsOn": [
+      "BE-03"
+    ],
+    "acceptance": "PLAN 3.3 第 15-19 号接口可用；schemaJson 非合法 JSON 或缺 fieldKey/widget 返回 40001 并指出字段；发布后 version_no+1 且 status=1；formCode 重复返回 40900；已被已发布流程引用的表单改 formCode 返回 40900；列表返回 fieldCount。",
+    "verify": "POST /api/v1/forms 提交 PLAN 3.5 示例 schema；POST /api/v1/forms/{id}/publish 后 GET /api/v1/forms 校验 status=1、versionNo=2；再提交 {\"schemaJson\":\"{\"} 校验 40001",
+    "changedPathsHint": [
+      "src/main/java/com/ac/form/**"
+    ]
+  },
+  {
+    "id": "BE-06",
+    "title": "流程模型接口与发布期静态校验（FlowDslValidator 9 项）",
+    "owner": "backend",
+    "dependsOn": [
+      "BE-05"
+    ],
+    "acceptance": "PLAN 3.3 第 20-26 号接口可用；publish 执行 PLAN 5.7 全部 9 项校验，任一失败返回 61008 且 msg 指明首个失败项；PLAN 5.2 示例 DSL 发布成功（status=1、version_no+1）；GET /flows/startable 只返回 status=1 的流程；disable 后从 startable 消失；含 SEQ 或 FORM_FIELD 规则的 DSL 发布返回 61008。",
+    "verify": "用 PLAN 5.2 示例 POST /api/v1/flows 后 POST /publish 校验成功；构造删除 n_cond 默认连线的 DSL 再 publish 校验 61008 且 msg 含「默认连线」；GET /api/v1/flows/startable 校验列表",
+    "changedPathsHint": [
+      "src/main/java/com/ac/flow/model/**",
+      "src/main/java/com/ac/flow/engine/FlowDslValidator.java",
+      "src/main/java/com/ac/flow/engine/FlowDsl.java",
+      "src/main/java/com/ac/flow/engine/NodeDef.java",
+      "src/main/java/com/ac/flow/engine/EdgeDef.java",
+      "src/main/java/com/ac/flow/engine/ApproverRule.java"
+    ]
+  },
+  {
+    "id": "BE-07",
+    "title": "流程引擎核心与发起审批（审批人解析、单号发号、首节点任务生成）",
+    "owner": "backend",
+    "dependsOn": [
+      "BE-06"
+    ],
+    "acceptance": "POST /api/v1/instances 生成实例 + 单号 AP+yyyyMMdd+6 位 + 首节点任务 + SUBMIT 记录；单号连续发 20 次无重复；必填缺失返回 40001；流程未发布返回 61001；审批人解析为空返回 61006；表单快照与流程版本固化进 flow_instance。",
+    "verify": "wang.fang token 连续 POST /api/v1/instances 20 次，SELECT COUNT(DISTINCT instance_no)=20；GET /api/v1/instances/{id} 校验 status=1、currentNodeCode=n_leader、currentTasks 1 条 assignee=张雷；去掉 reason 字段提交校验 40001",
+    "changedPathsHint": [
+      "src/main/java/com/ac/flow/engine/FlowEngine.java",
+      "src/main/java/com/ac/flow/engine/ApproverResolver.java",
+      "src/main/java/com/ac/flow/engine/ConditionEvaluator.java",
+      "src/main/java/com/ac/flow/instance/**",
+      "src/main/java/com/ac/flow/task/entity/**",
+      "src/main/java/com/ac/flow/task/mapper/**"
+    ]
+  },
+  {
+    "id": "BE-08",
+    "title": "待办与审批动作（同意/拒绝/退回、条件分支流转、并发防护）",
+    "owner": "backend",
+    "dependsOn": [
+      "BE-07"
+    ],
+    "acceptance": "todo/done/count 分页按契约；同意后推进到下一节点并生成任务；days=2 的实例经主管同意后直达 end（status=2）；days=5 的经主管同意后进入 n_hr（currentNode=n_hr）；拒绝后 status=3 且同实例其他待办=5；退回目标非法 61005、合法则目标节点重建任务并写 RETURN 记录；非处理人 61003；重复处理 61004；实例非审批中 61002。",
+    "verify": "完整 curl 序列：login(zhang.lei) → GET /tasks/todo → POST /tasks/{id}/approve → GET /instances/{id}；另发一条 days=5 的走分支；再各起一条做 reject 与 return（return 先 GET /instances/{id}/returnable-nodes）校验返回码",
+    "changedPathsHint": [
+      "src/main/java/com/ac/flow/task/**",
+      "src/main/java/com/ac/flow/engine/FlowEngine.java"
+    ]
+  },
+  {
+    "id": "BE-09",
+    "title": "实例查询与详情轨迹（我的申请、参与人鉴权、records 时间轴）",
+    "owner": "backend",
+    "dependsOn": [
+      "BE-08"
+    ],
+    "acceptance": "GET /instances/mine 支持 status 逗号分隔、flowCode、keyword 过滤与分页；GET /instances/{id} 返回 instance/formSchema/formData/records/currentTasks/canApprove/canWithdraw，records 按 created_time 升序且 action 序列正确；非参与人访问返回 40300；不存在的 id 返回 40400。",
+    "verify": "分别查 status=1/2/3 的三条实例校验 total；GET /instances/{id} 校验 records 首条 action=SUBMIT、末条与流程一致；用不相关账号（赵敏）访问王芳的实例校验 40300",
+    "changedPathsHint": [
+      "src/main/java/com/ac/flow/instance/service/InstanceService.java",
+      "src/main/java/com/ac/flow/instance/controller/InstanceController.java",
+      "src/main/java/com/ac/flow/instance/dto/**",
+      "src/main/java/com/ac/flow/task/service/RecordService.java"
+    ]
+  },
+  {
+    "id": "BE-10",
+    "title": "演示实例数据与端到端冒烟脚本",
+    "owner": "backend",
+    "dependsOn": [
+      "BE-09"
+    ],
+    "acceptance": "data.sql 追加 1 条已发起实例（王芳请假 4 天）与 1 条张雷待办，保证首次启动即有可操作待办；scripts/smoke.sh 一条命令跑通 登录→startable→发起→待办→同意→详情，输出 6 个 PASS 且退出码 0；docs/RUN.md 给出启动、端口、账号、冒烟命令。",
+    "verify": "bash scripts/smoke.sh 输出 PASS 行且 echo $? = 0；重新构建后 mvn -o -DskipTests package 通过",
+    "changedPathsHint": [
+      "src/main/resources/db/mysql/data.sql",
+      "src/main/resources/db/h2/data.sql",
+      "scripts/smoke.sh",
+      "docs/RUN.md"
+    ]
+  },
+  {
+    "id": "FE-01",
+    "title": "零构建静态站点骨架、vendor 资产、登录页与请求封装",
+    "owner": "frontend",
+    "dependsOn": [
+      "BE-03"
+    ],
+    "acceptance": "浏览器打开 http://127.0.0.1:8080/ 显示登录页且控制台无 error；vendor 下 vue.min.js/vue-router.min.js/axios.min.js/element-ui.js/element-ui.css 与字体文件齐全且版本为 PLAN 3.2 锁定值；错误口令提示「账号或口令错误」；登录成功存 token 跳 #/todo；未登录访问 #/user 被重定向到 #/login；所有请求带 Authorization 与 X-Trace-Id，code!=0 统一 ElMessage 报错，code=40100 静默跳登录。",
+    "verify": "启动后端后浏览器访问根路径，手工验证：错误口令、正确登录、直接访问 #/user 三例；F12 Console 无 error、Network 中请求头含 Authorization 与 X-Trace-Id",
+    "changedPathsHint": [
+      "web/index.html",
+      "web/vendor/**",
+      "web/js/app.js",
+      "web/js/api.js",
+      "web/js/router.js",
+      "web/js/store.js",
+      "web/js/utils.js",
+      "web/js/views/login.js",
+      "web/css/app.css"
+    ]
+  },
+  {
+    "id": "FE-02",
+    "title": "主布局与待办页（菜单权限过滤、分页筛选、同意/拒绝/退回弹窗、角标）",
+    "owner": "frontend",
+    "dependsOn": [
+      "FE-01",
+      "BE-08"
+    ],
+    "acceptance": "布局含左侧菜单（待办/我发起的/模板管理/用户管理，按 perms 过滤）与顶部用户名下拉+退出；待办页分页、流程筛选、关键字、仅超时开关可用；超时行展示 danger 标签；同意/拒绝/退回弹窗 opinion 必填 ≤500 字，退回的目标节点下拉来自 /instances/{id}/returnable-nodes；操作成功后列表刷新且顶部待办角标数量同步减少。",
+    "verify": "用 zhang.lei 登录后待办页至少 1 条：填写意见点同意→条目消失、角标减 1；再发起一条并拒绝，在「我发起的」中状态显示已拒绝；退回弹窗能列出「直属主管审批」",
+    "changedPathsHint": [
+      "web/js/views/layout.js",
+      "web/js/views/todo.js",
+      "web/js/components/approve-dialog.js"
+    ]
+  },
+  {
+    "id": "FE-03",
+    "title": "我发起的列表、审批详情与轨迹时间轴",
+    "owner": "frontend",
+    "dependsOn": [
+      "FE-02",
+      "BE-09"
+    ],
+    "acceptance": "我发起的支持状态/流程/关键字筛选与分页，状态用 PLAN 4.4 的文案与颜色；详情页左侧按 form_schema 的 widget 只读渲染表单快照（select 显示字典 label），右侧时间轴按 records 升序展示节点名+处理人+动作中文+意见+时间；canApprove=true 显示操作区，false 隐藏；非参与人打开同链接看到 40300 提示而非空白页。",
+    "verify": "打开 #/instance/{id} 校验 4 个节点轨迹顺序与文案；用非参与人账号打开同 URL 校验提示；打开 status=2 的实例校验无操作按钮且结束时间有值",
+    "changedPathsHint": [
+      "web/js/views/mine.js",
+      "web/js/views/instance.js",
+      "web/js/components/form-renderer.js",
+      "web/js/components/flow-trace.js"
+    ]
+  },
+  {
+    "id": "FE-04",
+    "title": "模板管理页（表单定义与流程模型两个 tab，JSON 编辑与发布）",
+    "owner": "frontend",
+    "dependsOn": [
+      "FE-01",
+      "BE-06"
+    ],
+    "acceptance": "两个 tab 各自列表/新建/编辑/发布/停用可用；表单 tab 的 schemaJson 与流程 tab 的 nodeJson 用文本域编辑，提交前 JSON.parse 预校验，非法时不发请求并提示行号；发布成功刷新列表的状态与版本号；发布失败把后端 msg 原样展示（含失败项）；流程 tab 的 formCode 下拉只列已发布表单，category 取 dict flow_category。",
+    "verify": "新建表单→发布→在流程 tab 选中该 formCode→新建流程→发布→回到待办页可发起；删除默认连线后发布校验错误提示含「默认连线」",
+    "changedPathsHint": [
+      "web/js/views/template.js",
+      "web/js/components/json-editor.js"
+    ]
+  },
+  {
+    "id": "FE-05",
+    "title": "用户管理页与前端整体联调收尾",
+    "owner": "frontend",
+    "dependsOn": [
+      "FE-04",
+      "BE-04"
+    ],
+    "acceptance": "用户列表分页/关键字/部门树/状态筛选可用；新建/编辑弹窗含 username（编辑只读）、realName、userNo、deptId（部门树选择）、roleIds 多选、phone、email、leaderId、status、重置口令；停用二次确认；新建账号可直接登录；1366 与 1440 宽下无横向滚动条；全站 Network 无 4xx/5xx（除刻意校验的错误用例）。",
+    "verify": "admin 新建 test01/Test@123→退出用 test01 登录成功→admin 停用 test01→test01 再登录提示「账号已停用」；F12 Network 检查无 4xx/5xx；改窗口宽度到 1366 检查滚动条",
+    "changedPathsHint": [
+      "web/js/views/user.js",
+      "web/js/api.js",
+      "web/css/app.css"
+    ]
+  }
+]

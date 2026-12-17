@@ -1,0 +1,13 @@
+{
+  "runId": "2026-12-14-101700",
+  "tier": "standard",
+  "roles": ["pm", "architect", "researcher", "backend", "frontend", "reviewer", "qa"],
+  "agents": {
+    "pm": "Alex", "architect": "Sam", "researcher": "Tina", "backend": "Jack",
+    "frontend": "Eric", "reviewer": "Lee", "qa": "Taylor"
+  },
+  "models": {
+    "pm": "deepseek-flash", "architect": "deepseek-flash", "researcher": "deepseek-flash",
+    "backend": "deepseek-flash", "frontend": "deepseek-flash", "reviewer": "deepseek-flash", "qa": "deepseek-flash"
+  }
+}

@@ -1,0 +1,20 @@
+package com.ac.log.mapper;
+
+import com.ac.log.entity.SysLogLogin;
+import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import org.apache.ibatis.annotations.Delete;
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+
+import java.time.LocalDateTime;
+
+/**
+ * 登录日志 Mapper：查询用 BaseMapper + QueryWrapper；过期清理为物理删除（每天凌晨 180 天前）。
+ */
+@Mapper
+public interface SysLogLoginMapper extends BaseMapper<SysLogLogin> {
+
+    /** 物理删除 login_time 早于 cutoff 的登录日志（保留期清理）。 */
+    @Delete("DELETE FROM sys_log_login WHERE login_time < #{cutoff}")
+    int deleteBefore(@Param("cutoff") LocalDateTime cutoff);
+}
