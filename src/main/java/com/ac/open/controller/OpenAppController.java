@@ -5,6 +5,7 @@ import com.ac.common.web.PageResult;
 import com.ac.common.web.Result;
 import com.ac.open.dto.OpenAppCreateReq;
 import com.ac.open.dto.OpenAppSecretVO;
+import com.ac.open.dto.OpenAppUpdateReq;
 import com.ac.open.dto.OpenAppVO;
 import com.ac.open.dto.OpenCallbackLogVO;
 import com.ac.open.service.OpenAppService;
@@ -22,8 +23,10 @@ import org.springframework.web.bind.annotation.RestController;
  * 契约：
  * GET    /api/v1/open-apps                    应用列表（不返回 appSecret）
  * POST   /api/v1/open-apps                    创建应用，appSecret 仅在本次响应返回
+ * PUT    /api/v1/open-apps/{id}               修改应用信息（appName / callbackUrl / remark，不改 appKey、appSecret）
  * PUT    /api/v1/open-apps/{id}/secret        重置密钥，新 appSecret 仅在本次响应返回
  * POST   /api/v1/open-apps/{id}/disable       停用应用
+ * POST   /api/v1/open-apps/{id}/enable        启用应用（幂等）
  * GET    /api/v1/open-apps/callback-logs      回调日志（appKey / status / pageNum / pageSize）
  * POST   /api/v1/open-apps/callback-logs/{id}/replay 手工重放
  */
@@ -50,6 +53,12 @@ public class OpenAppController {
         return Result.ok(openAppService.create(req));
     }
 
+    @PutMapping("/{id}")
+    public Result<Void> update(@PathVariable("id") Long id, @RequestBody OpenAppUpdateReq req) {
+        openAppService.update(id, req);
+        return Result.ok();
+    }
+
     @PutMapping("/{id}/secret")
     public Result<OpenAppSecretVO> resetSecret(@PathVariable("id") Long id) {
         return Result.ok(openAppService.resetSecret(id));
@@ -58,6 +67,12 @@ public class OpenAppController {
     @PostMapping("/{id}/disable")
     public Result<Void> disable(@PathVariable("id") Long id) {
         openAppService.disable(id);
+        return Result.ok();
+    }
+
+    @PostMapping("/{id}/enable")
+    public Result<Void> enable(@PathVariable("id") Long id) {
+        openAppService.enable(id);
         return Result.ok();
     }
 

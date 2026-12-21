@@ -198,3 +198,15 @@
 10:58:00 phase:test — node --check 通过；服务端 form.js 含 onFieldDrop，app.css 含拖动样式；ping=200，0 ERROR
 11:02:00 phase:deliver — 打包与清理：新增 Dockerfile / .dockerignore / .gitignore；清理开发期日志、验证脚本、payload、tools/ 等无关文件
 11:05:00 phase:test — Dockerfile 通过 docker build --check 静态检查；运行镜像构建因 Docker Hub 不可达（无法拉取 maven/eclipse-temurin 基础镜像）未在此环境完成；H2 演示服务重启后 ping=200
+15:00:00 error:usability — 用户反馈：开放应用页面没有「修改」按钮，也没有「启用」按钮（停用后无法恢复）
+15:00:05 role:backend — 派工：开放应用更新接口 PUT /open-apps/{id} + 启用接口 POST /open-apps/{id}/enable
+15:00:05 role:frontend — 派工：开放应用页「编辑」「启用」按钮与弹窗
+15:10:00 role:frontend — 完成 openapp.js 编辑弹窗 + 启用按钮（操作列两行布局）
+15:12:00 role:backend — 完成 PUT /open-apps/{id} + POST /open-apps/{id}/enable + 5 个测试（213 用例）
+15:18:00 phase:test — 真机：新建→修改→停用→启用→非法 URL 40001 全通过；清理测试应用；服务重启 ping=200
+15:20:00 phase:deliver — 第三十轮交付：开放应用可编辑/启用
+15:24:00 error:usability — 用户反馈：开放接口发起审批没有发起人字段，默认落在 admin，不合理
+15:24:05 role:backend — 派工：/open/v1/instances 支持 initiatorId / initiatorUsername，未传时保持原默认发起人
+15:38:00 role:backend — 完成发起人字段解析（ID/账号/冲突/停用校验）+ 7 个测试（220 用例）+ docs/open-api.md 与 open-client.py 更新
+15:45:00 phase:test — 真机：initiatorId=1004 → 王芳/技术部/张雷待办；username=zhang.lei → 张雷；不传 → admin；异常 40001 全部符合；测试应用已清理
+15:48:00 phase:deliver — 第三十一轮交付：开放接口支持指定发起人；服务重启 ping=200

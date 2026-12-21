@@ -9,13 +9,16 @@
  *   5 GET    /api/v1/open-apps/callback-logs?appKey&status&pageNum&pageSize
  *       回调日志 [{id, appKey, eventType, instanceNo, responseCode, retryCount, status, nextRetryTime, createdTime}]
  *   6 POST   /api/v1/open-apps/callback-logs/{id}/replay  重放
+ *   7 PUT    /api/v1/open-apps/{id}          编辑 body {appName, callbackUrl, remark}（appKey 不可改）
+ *   8 POST   /api/v1/open-apps/{id}/enable   启用已停用应用
  *
- * 页面结构：应用列表（名称 / AppKey / 回调地址 / 状态 / 创建时间 / 操作：重置密钥、停用）
+ * 页面结构：应用列表（名称 / AppKey / 回调地址 / 状态 / 创建时间 / 操作：编辑、重置密钥、启用 / 停用）
  *          + 回调日志（按 AppKey / 状态筛选，失败与死信可重放，重放二次确认）。
  * 密钥只显示一次：创建或重置成功后弹出不可关闭的对话框（无右上角 ×、禁用 ESC、禁用点击遮罩关闭），
  *   展示 appSecret 全文 + 复制按钮 + 「关闭后无法再次查看，请立即保存」警示；
  *   关闭后立即从组件状态清空，列表 / 日志 / 表单中都不缓存、不回显密钥。
  * 降级约定：
+ *   - 编辑 / 启用接口 silent：失败时由编辑弹窗 / 页面原样展示后端 msg（如 40001 回调地址格式、40400 不存在）；
  *   - 应用列表与回调日志均 silent 加载：接口未就绪时只在对应区块行内提示，不整页白屏、不弹全局错误；
  *   - 40300（权限不足）时整页显示「仅管理员可见」灰条空状态（管理菜单权限码 system:user:list）；
  *   - status 字段后端枚举值域未写死：应用状态兼容 ACTIVE/ENABLED/1、DISABLED/STOPPED/0 等字符串与数字；
@@ -64,14 +67,14 @@ window.APP = window.APP || {};
     var key = raw.toUpperCase();
     if (key === 'DISABLED' || key === 'STOPPED' || key === 'OFF' ||
       raw === '停用' || raw === '已停用' || key === '0') {
-      return { enabled: false, text: '已停用', tag: 'info' };
+      return { enabled: false, disabled: true, text: '已停用', tag: 'info' };
     }
     if (key === 'ACTIVE' || key === 'ENABLED' || key === 'ON' ||
       raw === '启用' || raw === '正常' || key === '1') {
-      return { enabled: true, text: '启用中', tag: 'success' };
+      return { enabled: true, disabled: false, text: '启用中', tag: 'success' };
     }
-    if (raw) { return { enabled: false, text: raw, tag: 'info' }; }
-    return { enabled: false, text: '未知', tag: 'info' };
+    if (raw) { return { enabled: false, disabled: false, text: raw, tag: 'info' }; }
+    return { enabled: false, disabled: false, text: '未知', tag: 'info' };
   }
 
   /* 回调日志状态：成功 / 失败 / 死信（含待重试等别名）；可重放 = 非成功 */
@@ -99,6 +102,35 @@ window.APP = window.APP || {};
     return { appName: '', appKey: '', callbackUrl: '', remark: '' };
   }
 
+  function emptyEditForm() {
+    return { appName: '', callbackUrl: '', remark: '' };
+  }
+
+  /* 新建 / 编辑共用同一套字段校验（appName 必填、callbackUrl 可空但填则 http(s)://、remark 长度） */
+  var APP_NAME_RULES = [
+    { required: true, message: '请输入应用名称', trigger: 'blur' },
+    { max: MAX_APP_NAME, message: '应用名称不超过 ' + MAX_APP_NAME + ' 个字符', trigger: 'blur' }
+  ];
+  var CALLBACK_URL_RULES = [{
+    validator: function (rule, value, callback) {
+      var text = trimText(value);
+      if (!text) { callback(); return; }
+      if (text.length > MAX_CALLBACK) {
+        callback(new Error('回调地址不超过 ' + MAX_CALLBACK + ' 个字符'));
+        return;
+      }
+      if (!CALLBACK_PATTERN.test(text)) {
+        callback(new Error('回调地址需以 http:// 或 https:// 开头'));
+        return;
+      }
+      callback();
+    },
+    trigger: 'blur'
+  }];
+  var REMARK_RULES = [
+    { max: MAX_REMARK, message: '备注不超过 ' + MAX_REMARK + ' 字', trigger: 'blur' }
+  ];
+
   window.Vue.component('openapp-page', {
     props: {
       params: { type: Object, default: function () { return {}; } }
@@ -124,10 +156,7 @@ window.APP = window.APP || {};
         submitting: false,
         createForm: emptyForm(),
         createRules: {
-          appName: [
-            { required: true, message: '请输入应用名称', trigger: 'blur' },
-            { max: MAX_APP_NAME, message: '应用名称不超过 ' + MAX_APP_NAME + ' 个字符', trigger: 'blur' }
-          ],
+          appName: APP_NAME_RULES,
           appKey: [{
             validator: function (rule, value, callback) {
               var text = trimText(value);
@@ -144,25 +173,18 @@ window.APP = window.APP || {};
             },
             trigger: 'blur'
           }],
-          callbackUrl: [{
-            validator: function (rule, value, callback) {
-              var text = trimText(value);
-              if (!text) { callback(); return; }
-              if (text.length > MAX_CALLBACK) {
-                callback(new Error('回调地址不超过 ' + MAX_CALLBACK + ' 个字符'));
-                return;
-              }
-              if (!CALLBACK_PATTERN.test(text)) {
-                callback(new Error('回调地址需以 http:// 或 https:// 开头'));
-                return;
-              }
-              callback();
-            },
-            trigger: 'blur'
-          }],
-          remark: [
-            { max: MAX_REMARK, message: '备注不超过 ' + MAX_REMARK + ' 字', trigger: 'blur' }
-          ]
+          callbackUrl: CALLBACK_URL_RULES,
+          remark: REMARK_RULES
+        },
+        editVisible: false,
+        editSubmitting: false,
+        editId: '',
+        editAppKey: '',
+        editForm: emptyEditForm(),
+        editRules: {
+          appName: APP_NAME_RULES,
+          callbackUrl: CALLBACK_URL_RULES,
+          remark: REMARK_RULES
         },
         secretVisible: false,
         secretValue: '',
@@ -320,6 +342,61 @@ window.APP = window.APP || {};
           });
         });
       },
+      /* ---------- 编辑应用（appKey 只读不可改） ---------- */
+      clearEditValidate: function () {
+        var self = this;
+        this.$nextTick(function () {
+          if (self.$refs.editForm) { self.$refs.editForm.clearValidate(); }
+        });
+      },
+      openEdit: function (row) {
+        var id = toText(row && row.id);
+        if (!id) {
+          this.$message.warning('该应用缺少 id，无法编辑');
+          return;
+        }
+        this.editId = id;
+        this.editAppKey = toText(row && row.appKey);
+        this.editForm = {
+          appName: toText(row && row.appName),
+          callbackUrl: toText(row && row.callbackUrl),
+          remark: toText(row && row.remark)
+        };
+        this.editVisible = true;
+        this.clearEditValidate();
+      },
+      submitEdit: function () {
+        var self = this;
+        if (this.editSubmitting) { return; }
+        if (!this.editId) {
+          this.$message.warning('该应用缺少 id，无法编辑');
+          return;
+        }
+        if (!this.$refs.editForm) { return; }
+        this.$refs.editForm.validate(function (valid) {
+          if (!valid) { return; }
+          var payload = {
+            appName: trimText(self.editForm.appName),
+            callbackUrl: trimText(self.editForm.callbackUrl),
+            remark: trimText(self.editForm.remark)
+          };
+          self.editSubmitting = true;
+          A.api.openAppUpdate(self.editId, payload).then(function () {
+            self.editVisible = false;
+            self.$message.success('已保存');
+            self.loadList();
+          }).catch(function (err) {
+            /* silent 接口：原样展示后端 msg（如 40001 回调地址格式、40400 不存在） */
+            self.$message.error((err && err.message) || '保存失败');
+            if (err && Number(err.code) === 40300) {
+              self.editVisible = false;
+              self.denied = true;
+            }
+          }).then(function () {
+            self.editSubmitting = false;
+          });
+        });
+      },
       /* ---------- 密钥只显示一次 ---------- */
       showSecret: function (appName, appKey, secret) {
         var self = this;
@@ -431,6 +508,30 @@ window.APP = window.APP || {};
           if (err && Number(err.code) === 40300) { self.denied = true; }
         });
       },
+      enable: function (row) {
+        var self = this;
+        var name = toText(row && row.appName) || '该应用';
+        var id = toText(row && row.id);
+        if (!id) {
+          this.$message.warning('该应用缺少 id，无法启用');
+          return;
+        }
+        this.$confirm('启用后「' + name + '」可继续调用 OpenAPI 与接收回调，确定启用吗？', '启用应用', {
+          type: 'warning',
+          confirmButtonText: '启用',
+          cancelButtonText: '取消'
+        }).then(function () {
+          return A.api.openAppEnable(id);
+        }).then(function () {
+          self.$message.success('已启用');
+          self.loadList();
+        }).catch(function (err) {
+          if (err === 'cancel' || err === 'close') { return; }
+          /* silent 接口：原样展示后端 msg（如 40400 不存在） */
+          self.$message.error((err && err.message) || '启用失败');
+          if (err && Number(err.code) === 40300) { self.denied = true; }
+        });
+      },
       /* ---------- 重放回调（二次确认） ---------- */
       replay: function (row) {
         var self = this;
@@ -518,10 +619,18 @@ window.APP = window.APP || {};
         <el-table-column label="备注" min-width="150" show-overflow-tooltip>
           <template slot-scope="scope">{{ scope.row.remark || '—' }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="150" align="center">
+        <el-table-column label="操作" width="170" align="center">
           <template slot-scope="scope">
-            <el-button type="text" size="mini" @click="resetSecret(scope.row)">重置密钥</el-button>
-            <el-button v-if="appStatusOf(scope.row).enabled" type="text" size="mini" class="text-danger" @click="disable(scope.row)">停用</el-button>
+            <div class="oa-op-btns">
+              <span class="oa-op-line">
+                <el-button type="text" size="mini" @click="openEdit(scope.row)">编辑</el-button>
+                <el-button type="text" size="mini" @click="resetSecret(scope.row)">重置密钥</el-button>
+              </span>
+              <span class="oa-op-line">
+                <el-button v-if="appStatusOf(scope.row).enabled" type="text" size="mini" class="text-danger" @click="disable(scope.row)">停用</el-button>
+                <el-button v-else-if="appStatusOf(scope.row).disabled" type="text" size="mini" @click="enable(scope.row)">启用</el-button>
+              </span>
+            </div>
           </template>
         </el-table-column>
       </el-table>
@@ -607,6 +716,29 @@ window.APP = window.APP || {};
     <span slot="footer">
       <el-button @click="createVisible = false">取消</el-button>
       <el-button type="primary" :loading="submitting" @click="submitCreate">确定创建</el-button>
+    </span>
+  </el-dialog>
+
+  <el-dialog title="编辑应用" :visible.sync="editVisible" width="560px" :close-on-click-modal="false">
+    <el-form ref="editForm" :model="editForm" :rules="editRules" label-width="92px" size="small">
+      <el-form-item label="应用名称" prop="appName">
+        <el-input v-model="editForm.appName" :maxlength="100" clearable placeholder="如：OA 待办同步"></el-input>
+      </el-form-item>
+      <el-form-item label="AppKey">
+        <span class="oa-mono oa-edit-key">{{ editAppKey || '—' }}</span>
+        <div class="form-hint">AppKey 创建后不可修改</div>
+      </el-form-item>
+      <el-form-item label="回调地址" prop="callbackUrl">
+        <el-input v-model="editForm.callbackUrl" :maxlength="255" clearable placeholder="选填，如 https://oa.example.com/api/approval/callback"></el-input>
+        <div class="form-hint">留空表示暂不接收回调；填写时需以 http:// 或 https:// 开头</div>
+      </el-form-item>
+      <el-form-item label="备注" prop="remark">
+        <el-input type="textarea" v-model="editForm.remark" :rows="3" :maxlength="200" show-word-limit placeholder="用途说明（可选，不超过 200 字）"></el-input>
+      </el-form-item>
+    </el-form>
+    <span slot="footer">
+      <el-button @click="editVisible = false">取消</el-button>
+      <el-button type="primary" :loading="editSubmitting" @click="submitEdit">保存</el-button>
     </span>
   </el-dialog>
 

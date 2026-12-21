@@ -10,4 +10,9 @@ public interface LoginUserService {
      * 按用户 id 加载当前用户（含角色与权限标识）；用户不存在、已删除或已停用时返回 null。
      */
     CurrentUser loadByUserId(Long userId);
+
+    /**
+     * 按登录账号加载当前用户（含角色与权限标识）；用户不存在、已删除或已停用时返回 null。
+     */
+    CurrentUser loadByUsername(String username);
 }

@@ -712,14 +712,27 @@ window.APP = window.APP || {};
      *   返回含 appSecret（**只返回一次**）；appKey 留空由后端自动生成
      * 3 PUT  /open-apps/{id}/secret            重置并返回新 appSecret（**只返回一次**）
      * 4 POST /open-apps/{id}/disable           停用
+     * 4-1 PUT   /open-apps/{id}                编辑 body {appName, callbackUrl, remark}（appKey 不可改）-> data:null
+     * 4-2 POST  /open-apps/{id}/enable         启用已停用应用 -> data:null
      * 5 GET  /open-apps/callback-logs?appKey&status&pageNum&pageSize
      *   回调日志 [{id, appKey, eventType, instanceNo, responseCode, retryCount, status, nextRetryTime, createdTime}]
      * 6 POST /open-apps/callback-logs/{id}/replay  重放
      * 列表 / 日志用 silent：接口未就绪或 40300 时由开放应用页行内降级为「仅管理员可见」，不弹全局错误；
      * 新建 / 重置 / 停用 / 重放是用户主动动作，保留统一错误提示（后端 msg 原样展示）。
+     * 编辑 / 启用为 silent：由开放应用页弹窗 / 页面原样展示后端 msg（如 40001 回调地址格式、40400 不存在）。
      */
     openAppList: function () { return A.http.get('/open-apps', { silent: true }); },
     openAppCreate: function (payload) { return A.http.post('/open-apps', payload || {}); },
+    /* 编辑应用：PUT /open-apps/{id}，body {appName, callbackUrl, remark}，appKey 不可改。
+     * silent：失败时由编辑弹窗原样展示后端 msg（40001 回调地址格式 / 40400 不存在）。 */
+    openAppUpdate: function (id, payload) {
+      return A.http.put('/open-apps/' + encodeURIComponent(toText(id)), payload || {}, { silent: true });
+    },
+    /* 启用已停用应用：POST /open-apps/{id}/enable -> data:null。
+     * silent：失败时由开放应用页原样展示后端 msg（40400 不存在等）。 */
+    openAppEnable: function (id) {
+      return A.http.post('/open-apps/' + encodeURIComponent(toText(id)) + '/enable', null, { silent: true });
+    },
     openAppResetSecret: function (id) {
       return A.http.put('/open-apps/' + encodeURIComponent(toText(id)) + '/secret');
     },

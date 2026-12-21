@@ -40,8 +40,13 @@ import java.util.List;
  * 3) 占位成功后调用站内 InstanceService.submit 创建实例，再把 instance_id / instance_no 回填；
  * 4) 提交失败物理删除占位，允许第三方用同一 key 重试；占位超过 60 秒无结果视为中断，删除重来。</p>
  *
- * <p>发起人：默认读 app.open.initiator-user-id（application.yml 默认 1001=admin），
- * 可用 sys_config 键 open.app.&lt;appKey&gt;.user-id 按应用覆盖。</p>
+ * <p>发起人解析优先级：
+ * 1) 请求体 initiatorId（纯数字用户ID）非空 → 用该用户；
+ * 2) 否则 initiatorUsername（登录账号）非空 → 用该用户；
+ * 3) 都为空 → 保持原逻辑：读 app.open.initiator-user-id（application.yml 默认 1001=admin），
+ *    可用 sys_config 键 open.app.&lt;appKey&gt;.user-id 按应用覆盖。
+ * 两个字段都传时必须指向同一用户，否则 40001；显式指定的用户不存在/已删除/已停用 → 40001。
+ * 幂等命中时直接返回首次结果，不校验本次传入的发起人字段。</p>
  */
 @Service
 public class OpenInstanceServiceImpl implements OpenInstanceService {
@@ -87,6 +92,9 @@ public class OpenInstanceServiceImpl implements OpenInstanceService {
                 return hit;
             }
         }
+        // 幂等命中直接返回首次结果，不校验本次传入的发起人字段；真正创建前先完成发起人参数格式校验
+        //（用户是否存在/是否冲突在 submitAndLink 解析时校验，失败由 catch 物理删除占位）
+        validateInitiatorFormat(req);
         OpenInstance reservation = new OpenInstance();
         reservation.setAppKey(appKey);
         reservation.setIdempotencyKey(idempotencyKey);
@@ -176,7 +184,7 @@ public class OpenInstanceServiceImpl implements OpenInstanceService {
 
     private OpenInstanceCreateResp submitAndLink(OpenApp app, OpenInstanceCreateReq req, OpenInstance reservation) {
         try {
-            CurrentUser initiator = resolveInitiator(app.getAppKey());
+            CurrentUser initiator = resolveInitiator(app.getAppKey(), req);
             UserContext.set(initiator);
             SubmitReq submitReq = new SubmitReq();
             submitReq.setFlowCode(req.getFlowCode().trim());
@@ -189,8 +197,9 @@ public class OpenInstanceServiceImpl implements OpenInstanceService {
             // 极短流程可能在 submit 事务内就已结束，此时 open_instance 尚未落库、引擎侧回调会被跳过；
             // 这里补一次结束事件判定（notifier 按实例单号去重，重复触发安全）
             callbackNotifier.instanceFinished(result.getInstanceId());
-            log.info("[open] 发起成功 appKey={} flowCode={} instanceNo={} idempotencyKey={}", app.getAppKey(),
-                    req.getFlowCode(), result.getInstanceNo(), reservation.getIdempotencyKey());
+            log.info("[open] 发起成功 appKey={} flowCode={} instanceNo={} idempotencyKey={} initiatorId={}",
+                    app.getAppKey(), req.getFlowCode(), result.getInstanceNo(), reservation.getIdempotencyKey(),
+                    initiator.getId());
             return toResp(result);
         } catch (RuntimeException e) {
             // 创建失败：物理删除占位，允许第三方用同一 idempotencyKey 重试
@@ -201,7 +210,64 @@ public class OpenInstanceServiceImpl implements OpenInstanceService {
         }
     }
 
-    private CurrentUser resolveInitiator(String appKey) {
+    /**
+     * 解析本次发起的发起人：initiatorId 非空优先；否则 initiatorUsername；都为空走应用默认发起人。
+     * 显式指定的用户不存在/已删除/已停用 → 40001（调用方参数错误，不沿用默认发起人的 40102）。
+     */
+    private CurrentUser resolveInitiator(String appKey, OpenInstanceCreateReq req) {
+        String rawId = req.getInitiatorId();
+        String rawUsername = req.getInitiatorUsername();
+        boolean hasId = !isBlank(rawId);
+        boolean hasUsername = !isBlank(rawUsername);
+        if (!hasId && !hasUsername) {
+            return resolveDefaultInitiator(appKey);
+        }
+        CurrentUser byId = null;
+        if (hasId) {
+            Long userId = parseInitiatorId(rawId);
+            byId = userId == null ? null : loginUserService.loadByUserId(userId);
+            if (byId == null) {
+                throw invalid("发起人不存在或已停用：" + rawId.trim());
+            }
+        }
+        CurrentUser byUsername = null;
+        if (hasUsername) {
+            byUsername = loginUserService.loadByUsername(rawUsername.trim());
+            if (byUsername == null) {
+                throw invalid("发起人不存在或已停用：" + rawUsername.trim());
+            }
+        }
+        if (byId != null && byUsername != null && !byId.getId().equals(byUsername.getId())) {
+            throw invalid("initiatorId 与 initiatorUsername 指向不同用户");
+        }
+        return byId != null ? byId : byUsername;
+    }
+
+    /**
+     * 发起人参数格式校验（纯数字用户ID）；在占用幂等键之前调用，格式错误不占位。
+     */
+    private void validateInitiatorFormat(OpenInstanceCreateReq req) {
+        String rawId = req.getInitiatorId();
+        if (!isBlank(rawId) && !rawId.trim().matches("\\d+")) {
+            throw invalid("initiatorId 必须为数字用户ID");
+        }
+    }
+
+    /** 纯数字用户ID → Long；非纯数字抛 40001，纯数字但超出 BIGINT 范围返回 null（按用户不存在处理）。 */
+    private Long parseInitiatorId(String rawId) {
+        String trimmed = rawId.trim();
+        if (!trimmed.matches("\\d+")) {
+            throw invalid("initiatorId 必须为数字用户ID");
+        }
+        try {
+            return Long.valueOf(trimmed);
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    /** 都未传 initiatorId / initiatorUsername 时的原有逻辑：应用默认发起人。 */
+    private CurrentUser resolveDefaultInitiator(String appKey) {
         long userId = defaultInitiatorUserId;
         String override = sysConfigService.get("open.app." + appKey + ".user-id", null);
         if (override != null && !override.trim().isEmpty()) {

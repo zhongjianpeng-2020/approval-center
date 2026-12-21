@@ -88,6 +88,23 @@ public class LoginUserServiceImpl implements LoginUserService {
         return currentUser;
     }
 
+    @Override
+    public CurrentUser loadByUsername(String username) {
+        if (username == null || username.trim().isEmpty()) {
+            return null;
+        }
+        // BaseMapper 会自动追加 deleted = 0（逻辑删除过滤），这里再限定 status = 1：
+        // 已删除 / 已停用 / 不存在的账号一律返回 null，与 loadByUserId 的语义保持一致。
+        SysUser user = sysUserMapper.selectOne(new QueryWrapper<SysUser>()
+                .eq("username", username.trim())
+                .eq("status", 1)
+                .last("LIMIT 1"));
+        if (user == null) {
+            return null;
+        }
+        return loadByUserId(user.getId());
+    }
+
     private List<String> wildcard() {
         List<String> perms = new ArrayList<String>();
         perms.add(WILDCARD);

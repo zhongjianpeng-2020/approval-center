@@ -1,6 +1,6 @@
 # 开放平台接口（/open/v1）与回调说明
 
-> 版本：V1.3（开放能力）。实现集中在 `com.ac.open` 包；核心审批链路未改语义，只在「实例结束」处新增回调通知钩子。
+> 版本：V1.4（开放能力 + 开放接口发起支持指定发起人）。实现集中在 `com.ac.open` 包；核心审批链路未改语义，只在「实例结束」处新增回调通知钩子。
 
 ## 1. 数据表（`src/main/resources/db/{h2,mysql}/schema.sql`，幂等建表）
 
@@ -81,9 +81,22 @@ X-Sign = lower(hex(HMAC-SHA256(
   "flowCode": "leave_flow",
   "title": "开放接口发起",
   "formData": {"leaveType":"personal","startDate":"2026-12-16","endDate":"2026-12-17","days":2,"reason":"联调"},
-  "idempotencyKey": "demo-001"
+  "idempotencyKey": "demo-001",
+  "initiatorId": "1004",
+  "initiatorUsername": "wang.fang"
 }
 ```
+
+| 字段 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `flowCode` | string | 是 | 流程编码 |
+| `title` | string | 否 | 审批标题，最长 200 |
+| `formData` | object | 否 | 表单数据（按表单定义校验） |
+| `idempotencyKey` | string | 是 | 幂等键，最长 128 |
+| `initiatorId` | string | 否 | 发起人用户ID，必须为纯数字（如 `"1004"`）；**优先于** `initiatorUsername` |
+| `initiatorUsername` | string | 否 | 发起人登录账号（如 `"wang.fang"`）；仅当 `initiatorId` 为空时生效 |
+
+两个发起人字段都可省略；省略时完全保持原有默认发起人行为，老调用方无需改造。
 
 响应：
 
@@ -96,12 +109,26 @@ X-Sign = lower(hex(HMAC-SHA256(
    并发时唯一的占位者继续，其余读占位/等待（最多 2 秒）；
 2. 已有映射且有 instance_id → 直接返回**首次结果**（单号、实例 ID、当前状态）；
 3. 发起失败物理删除占位（逻辑删除会永久占用唯一键），允许用同一 key 重试；占位超过 60 秒无结果视为中断，自动清理；
-4. 缺 `idempotencyKey` → 40001（开放接口强制幂等）。
+4. 缺 `idempotencyKey` → 40001（开放接口强制幂等）；
+5. **幂等命中时直接返回首次结果，不会重新解析或校验本次传入的 `initiatorId` / `initiatorUsername`**：
+   同一 `idempotencyKey` 重复提交返回首次结果，不会重新解析发起人（首次以 admin 发起，后续即使传了其他发起人也仍返回首次的 admin 实例）。
 
-**发起人（V1 简化）**：不按第三方传用户，固定绑定一个系统用户：
-- 默认取 `app.open.initiator-user-id`（`application.yml` 默认 `1001` = admin）；
-- 可按应用覆盖：在 `sys_config` 写 `open.app.<appKey>.user-id = <用户ID>`；
-- 绑定用户不存在/停用 → 40102。
+**发起人（支持按请求指定）** 解析优先级：
+1. `initiatorId` 非空 → 按用户ID加载该用户（必须为纯数字）；
+2. 否则 `initiatorUsername` 非空 → 按登录账号加载该用户；
+3. 两个都为空 → 保持原默认行为：取 `app.open.initiator-user-id`（`application.yml` 默认 `1001` = admin），
+   可按应用覆盖：在 `sys_config` 写 `open.app.<appKey>.user-id = <用户ID>`；
+4. 两个都传 → 解析到同一用户则通过；指向不同用户 → 40001 `参数校验失败：initiatorId 与 initiatorUsername 指向不同用户`。
+
+校验（显式指定发起人时，失败一律 40001 且 msg 明确）：
+- `initiatorId` 非纯数字 → 40001 `参数校验失败：initiatorId 必须为数字用户ID`（在占用幂等键之前校验，不残留占位）；
+- 用户不存在 / 已删除 / 已停用（按用户名查不到同理）→ 40001 `参数校验失败：发起人不存在或已停用：<传入值>`
+  （这是调用方参数错误，**不再沿用**默认发起人绑定失效的 40102）；
+- 两个字段都未传时的默认发起人仍沿用原有逻辑：绑定用户不存在/停用 → 40102；
+- 显式发起人校验失败时，幂等占位会被物理删除（不占用 key，可用同一 `idempotencyKey` 重试）。
+
+生效方式：与原有逻辑一致——解析出发起人后把 `UserContext` 设为该用户，再调用站内 `InstanceService.submit(...)`；
+实例的发起人、发起部门、后续审批人解析（如 `DEPT_LEADER` 按发起人所属部门找负责人）自然按该用户走，`submit` 本身未改。
 
 ### 4.3 GET /open/v1/instances/{instanceNo}
 
@@ -174,6 +201,16 @@ python3 scripts/open-client.py create --app-key leave-app --app-secret <secret> 
   --flow-code leave_flow --idempotency-key demo-001 --title "开放接口发起" \
   --form-data '{"leaveType":"personal","startDate":"2026-12-16","endDate":"2026-12-17","days":2,"reason":"联调"}'
 
+# 发起并指定发起人（--initiator-id 优先；--initiator-username 仅在未传 id 时生效；都不传回退应用默认发起人）
+python3 scripts/open-client.py create --app-key leave-app --app-secret <secret> \
+  --flow-code leave_flow --idempotency-key demo-002 --title "开放接口发起-指定发起人" \
+  --initiator-id 1004 \
+  --form-data '{"leaveType":"personal","startDate":"2026-12-16","endDate":"2026-12-17","days":2,"reason":"联调"}'
+
+# 按登录账号指定发起人
+python3 scripts/open-client.py create --app-key leave-app --app-secret <secret> \
+  --flow-code leave_flow --idempotency-key demo-003 --initiator-username zhang.lei
+
 # 查询
 python3 scripts/open-client.py query --app-key leave-app --app-secret <secret> --instance-no AP20261215000001
 
@@ -201,9 +238,9 @@ python3 scripts/open-client.py ping --app-key leave-app --app-secret <secret> --
 | `com/ac/open/controller/OpenAppController.java` | 管理接口（登录 + system:user:list） |
 | `com/ac/open/controller/OpenController.java` | /open/v1 ping / instances / query |
 | `com/ac/open/service/impl/OpenAppServiceImpl.java` | 应用与密钥、回调日志查询/重放 |
-| `com/ac/open/service/impl/OpenInstanceServiceImpl.java` | 发起（幂等占位）、详情查询、发起人绑定 |
+| `com/ac/open/service/impl/OpenInstanceServiceImpl.java` | 发起（幂等占位）、详情查询、发起人解析（initiatorId/initiatorUsername/应用默认） |
 | `com/ac/open/callback/OpenCallbackNotifierImpl.java` | 实例结束判定 + 日志落库 + afterCommit 调度 |
 | `com/ac/open/callback/OpenCallbackDispatcher.java` | 异步推送、签名、成功判定、1/5/30 分钟退避、死信 |
 | `com/ac/open/callback/OpenCallbackScanner.java` | @Scheduled 每 30 秒扫描待重试 |
 | `com/ac/open/callback/OpenCallbackExecutorConfig.java` | 回调专用线程池 |
-| `src/test/java/com/ac/open/OpenApiTest.java` | 11 个契约测试（签名/时间戳/nonce/停用/发起/幂等/查询/回调/重放） |
+| `src/test/java/com/ac/open/OpenApiTest.java` | 18 个契约测试（签名/时间戳/nonce/停用/发起/幂等/查询/回调/重放/指定发起人与校验） |

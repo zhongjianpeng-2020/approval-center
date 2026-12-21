@@ -7,7 +7,11 @@ import com.ac.flow.instance.mapper.FlowInstanceMapper;
 import com.ac.flow.task.entity.FlowTask;
 import com.ac.flow.task.mapper.FlowTaskMapper;
 import com.ac.open.entity.OpenCallbackLog;
+import com.ac.open.entity.OpenInstance;
 import com.ac.open.mapper.OpenCallbackLogMapper;
+import com.ac.open.mapper.OpenInstanceMapper;
+import com.ac.system.entity.SysUser;
+import com.ac.system.mapper.SysUserMapper;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
@@ -42,6 +46,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -59,7 +64,13 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * 8) 同一 idempotencyKey 重复提交返回首次结果；
  * 9) 查询实例详情（含当前处理人）；
  * 10) 实例结束写回调日志并推送成功，手工重放可用；
- * 11) 缺 idempotencyKey → 40001。
+ * 11) 缺 idempotencyKey → 40001；
+ * 12) 指定 initiatorId=1004 发起：发起人/发起部门/首节点审批人按该用户走；
+ * 13) 指定 initiatorUsername=zhang.lei 发起；
+ * 14) 两个字段同时传且指向同一用户通过、指向不同用户 40001；
+ * 15) 不存在的 id/username、非数字 id → 40001 且占位被清理；
+ * 16) 已停用用户作为发起人 → 40001；
+ * 17) 同一 idempotencyKey 重复提交直接返回首次结果，不重新解析发起人。
  *
  * <p>测试内关闭超时扫描与回调重试扫描（app.*.sched.enabled=false），回调由本地 HttpServer 接收，
  * 消息推送后轮询数据库断言，避免依赖固定睡眠时长。</p>
@@ -100,6 +111,12 @@ class OpenApiTest {
 
     @Autowired
     private OpenCallbackLogMapper openCallbackLogMapper;
+
+    @Autowired
+    private OpenInstanceMapper openInstanceMapper;
+
+    @Autowired
+    private SysUserMapper sysUserMapper;
 
     @BeforeAll
     static void startCallbackServer() throws IOException {
@@ -362,6 +379,177 @@ class OpenApiTest {
         assertTrue(String.valueOf(resp.get("msg")).contains("idempotencyKey"), "msg 应写明原因：" + resp);
     }
 
+    @Test
+    @Order(12)
+    void initiatorIdOverridesDefaultInitiator() throws Exception {
+        String idempotencyKey = "open-initiator-id-1004";
+        String bodyJson = JsonUtils.toJson(createReq(FLOW_CODE, "开放接口发起-指定发起人ID", leaveFormData(2),
+                idempotencyKey, "1004", null));
+        Map<String, Object> resp = body(performSignedPost("/open/v1/instances", APP_KEY, appSecret,
+                "init-id-nonce-" + UUID.randomUUID().toString().replace("-", "").substring(0, 8), bodyJson));
+        assertEquals(0, code(resp), "指定 initiatorId 发起应成功：" + resp);
+        FlowInstance instance = flowInstanceMapper.selectById(
+                Long.parseLong(String.valueOf(data(resp).get("instanceId"))));
+        assertNotNull(instance, "实例必须落库");
+        assertEquals(1004L, instance.getInitiatorId().longValue(), "发起人应为 wang.fang(1004)");
+        assertEquals("王芳", instance.getInitiatorName());
+        assertEquals(2L, instance.getDeptId().longValue(), "发起部门应随发起人（技术部）");
+        assertEquals("技术部", instance.getDeptName());
+
+        FlowTask pending = firstPending(flowTaskMapper.selectByInstance(instance.getId()));
+        assertNotNull(pending, "发起后应有待办");
+        assertEquals("n_leader", pending.getNodeCode(), "首节点应为直属主管审批");
+        assertEquals(1002L, pending.getAssigneeId().longValue(),
+                "DEPT_LEADER 应按发起人所属部门解析为技术部负责人张雷(1002)");
+        assertEquals("张雷", pending.getAssigneeName());
+
+        Map<String, Object> detail = body(mockMvc.perform(signed(get("/open/v1/instances/" + instance.getInstanceNo()),
+                APP_KEY, appSecret, System.currentTimeMillis(),
+                "init-id-detail-" + UUID.randomUUID().toString().replace("-", "").substring(0, 8), new byte[0]))
+                .andReturn());
+        assertEquals(0, code(detail), "查询实例应成功：" + detail);
+        assertEquals("王芳", data(detail).get("initiatorName"), "详情接口的发起人应为王芳");
+        List<Map<String, Object>> assignees = listOf(data(detail).get("currentAssignees"));
+        assertEquals(1, assignees.size(), "当前应有 1 个处理人：" + assignees);
+        assertEquals("1002", String.valueOf(assignees.get(0).get("userId")), "当前处理人应为张雷");
+    }
+
+    @Test
+    @Order(13)
+    void initiatorUsernameOverridesDefaultInitiator() throws Exception {
+        String bodyJson = JsonUtils.toJson(createReq(FLOW_CODE, "开放接口发起-指定发起人账号", leaveFormData(2),
+                "open-initiator-username-zhang.lei", null, "zhang.lei"));
+        Map<String, Object> resp = body(performSignedPost("/open/v1/instances", APP_KEY, appSecret,
+                "init-username-nonce-" + UUID.randomUUID().toString().replace("-", "").substring(0, 8), bodyJson));
+        assertEquals(0, code(resp), "指定 initiatorUsername 发起应成功：" + resp);
+        FlowInstance instance = flowInstanceMapper.selectById(
+                Long.parseLong(String.valueOf(data(resp).get("instanceId"))));
+        assertNotNull(instance);
+        assertEquals(1002L, instance.getInitiatorId().longValue(), "发起人应为 zhang.lei(1002)");
+        assertEquals("张雷", instance.getInitiatorName());
+        assertEquals("技术部", instance.getDeptName());
+    }
+
+    @Test
+    @Order(14)
+    void bothInitiatorFieldsSameUserPasses() throws Exception {
+        String bodyJson = JsonUtils.toJson(createReq(FLOW_CODE, "开放接口发起-两个字段同一人", leaveFormData(2),
+                "open-initiator-both-same", "1004", "wang.fang"));
+        Map<String, Object> resp = body(performSignedPost("/open/v1/instances", APP_KEY, appSecret,
+                "init-both-same-nonce-" + UUID.randomUUID().toString().replace("-", "").substring(0, 8), bodyJson));
+        assertEquals(0, code(resp), "两个字段指向同一用户应通过：" + resp);
+        FlowInstance instance = flowInstanceMapper.selectById(
+                Long.parseLong(String.valueOf(data(resp).get("instanceId"))));
+        assertEquals(1004L, instance.getInitiatorId().longValue());
+        assertEquals("王芳", instance.getInitiatorName());
+    }
+
+    @Test
+    @Order(15)
+    void conflictingInitiatorFieldsRejected40001() throws Exception {
+        String idempotencyKey = "open-initiator-conflict";
+        String bodyJson = JsonUtils.toJson(createReq(FLOW_CODE, "开放接口发起-发起人冲突", leaveFormData(2),
+                idempotencyKey, "1004", "zhang.lei"));
+        Map<String, Object> resp = body(performSignedPost("/open/v1/instances", APP_KEY, appSecret,
+                "init-conflict-nonce-" + UUID.randomUUID().toString().replace("-", "").substring(0, 8), bodyJson));
+        assertEquals(40001, code(resp), "initiatorId 与 initiatorUsername 冲突必须 40001：" + resp);
+        assertTrue(String.valueOf(resp.get("msg")).contains("指向不同用户"), "msg 应写明冲突原因：" + resp);
+        OpenInstance reservation = openInstanceMapper.selectByAppKeyAndKey(APP_KEY, idempotencyKey);
+        assertNull(reservation, "失败后幂等占位必须被物理删除，允许用同一 key 重试");
+    }
+
+    @Test
+    @Order(16)
+    void unknownOrMalformedInitiatorRejected40001() throws Exception {
+        String unknownIdKey = "open-initiator-unknown-id";
+        Map<String, Object> unknownId = body(performSignedPost("/open/v1/instances", APP_KEY, appSecret,
+                "init-unknown-id-nonce-" + UUID.randomUUID().toString().replace("-", "").substring(0, 8),
+                JsonUtils.toJson(createReq(FLOW_CODE, "不存在的发起人ID", leaveFormData(2), unknownIdKey,
+                        "999999", null))));
+        assertEquals(40001, code(unknownId), "不存在的 initiatorId 必须 40001：" + unknownId);
+        assertTrue(String.valueOf(unknownId.get("msg")).contains("发起人不存在或已停用：999999"),
+                "msg 应指明不存在的用户ID：" + unknownId);
+        assertNull(openInstanceMapper.selectByAppKeyAndKey(APP_KEY, unknownIdKey), "失败后占位必须被清理");
+
+        String unknownUsernameKey = "open-initiator-unknown-username";
+        Map<String, Object> unknownUsername = body(performSignedPost("/open/v1/instances", APP_KEY, appSecret,
+                "init-unknown-user-nonce-" + UUID.randomUUID().toString().replace("-", "").substring(0, 8),
+                JsonUtils.toJson(createReq(FLOW_CODE, "不存在的发起人账号", leaveFormData(2), unknownUsernameKey,
+                        null, "nobody.here"))));
+        assertEquals(40001, code(unknownUsername), "不存在的 initiatorUsername 必须 40001：" + unknownUsername);
+        assertTrue(String.valueOf(unknownUsername.get("msg")).contains("发起人不存在或已停用：nobody.here"),
+                "msg 应指明不存在的账号：" + unknownUsername);
+        assertNull(openInstanceMapper.selectByAppKeyAndKey(APP_KEY, unknownUsernameKey), "失败后占位必须被清理");
+
+        String malformedKey = "open-initiator-malformed";
+        Map<String, Object> malformed = body(performSignedPost("/open/v1/instances", APP_KEY, appSecret,
+                "init-malformed-nonce-" + UUID.randomUUID().toString().replace("-", "").substring(0, 8),
+                JsonUtils.toJson(createReq(FLOW_CODE, "非数字发起人ID", leaveFormData(2), malformedKey,
+                        "wang.fang", null))));
+        assertEquals(40001, code(malformed), "非数字 initiatorId 必须 40001：" + malformed);
+        assertTrue(String.valueOf(malformed.get("msg")).contains("initiatorId 必须为数字用户ID"),
+                "msg 应写明格式要求：" + malformed);
+        assertNull(openInstanceMapper.selectByAppKeyAndKey(APP_KEY, malformedKey),
+                "格式校验应在占用幂等键之前，失败不留占位");
+    }
+
+    @Test
+    @Order(17)
+    void disabledInitiatorRejected40001() throws Exception {
+        SysUser disabled = new SysUser();
+        disabled.setId(19001L);
+        disabled.setUsername("disabled.open");
+        disabled.setPassword("not-a-real-password-hash");
+        disabled.setSalt("00000000000000000000000000000000");
+        disabled.setRealName("已停用账号");
+        disabled.setDeptId(2L);
+        disabled.setStatus(0);
+        disabled.setDeleted(0);
+        sysUserMapper.insert(disabled);
+
+        Map<String, Object> byId = body(performSignedPost("/open/v1/instances", APP_KEY, appSecret,
+                "init-disabled-id-nonce-" + UUID.randomUUID().toString().replace("-", "").substring(0, 8),
+                JsonUtils.toJson(createReq(FLOW_CODE, "停用发起人ID", leaveFormData(2), "open-initiator-disabled-id",
+                        "19001", null))));
+        assertEquals(40001, code(byId), "已停用用户作为 initiatorId 必须 40001：" + byId);
+        assertTrue(String.valueOf(byId.get("msg")).contains("发起人不存在或已停用：19001"),
+                "msg 应写明发起人不可用：" + byId);
+
+        Map<String, Object> byUsername = body(performSignedPost("/open/v1/instances", APP_KEY, appSecret,
+                "init-disabled-user-nonce-" + UUID.randomUUID().toString().replace("-", "").substring(0, 8),
+                JsonUtils.toJson(createReq(FLOW_CODE, "停用发起人账号", leaveFormData(2),
+                        "open-initiator-disabled-username", null, "disabled.open"))));
+        assertEquals(40001, code(byUsername), "已停用用户作为 initiatorUsername 必须 40001：" + byUsername);
+        assertTrue(String.valueOf(byUsername.get("msg")).contains("发起人不存在或已停用：disabled.open"),
+                "msg 应写明发起人不可用：" + byUsername);
+    }
+
+    @Test
+    @Order(18)
+    void idempotentRepeatIgnoresInitiatorFields() throws Exception {
+        String idempotencyKey = "open-initiator-idempotent";
+        Map<String, Object> first = body(performSignedPost("/open/v1/instances", APP_KEY, appSecret,
+                "init-idem-first-nonce-" + UUID.randomUUID().toString().replace("-", "").substring(0, 8),
+                JsonUtils.toJson(createReq(FLOW_CODE, "开放接口发起-幂等不重解析发起人", leaveFormData(2),
+                        idempotencyKey))));
+        assertEquals(0, code(first), "首次（不传发起人）应成功：" + first);
+        String instanceId = String.valueOf(data(first).get("instanceId"));
+        FlowInstance instance = flowInstanceMapper.selectById(Long.parseLong(instanceId));
+        assertEquals(ADMIN, instance.getInitiatorId().longValue(), "未传发起人时应回退默认 admin(1001)");
+
+        // 同一 key 再次提交并传入与首次不同/冲突的发起人字段：直接返回首次结果，不重新解析发起人
+        Map<String, Object> second = body(performSignedPost("/open/v1/instances", APP_KEY, appSecret,
+                "init-idem-second-nonce-" + UUID.randomUUID().toString().replace("-", "").substring(0, 8),
+                JsonUtils.toJson(createReq(FLOW_CODE, "开放接口发起-幂等不重解析发起人-改名", leaveFormData(2),
+                        idempotencyKey, "1004", "zhang.lei"))));
+        assertEquals(0, code(second), "幂等命中应直接返回首次结果：" + second);
+        assertEquals(String.valueOf(data(first).get("instanceNo")), String.valueOf(data(second).get("instanceNo")),
+                "应返回首次实例号");
+        assertEquals(instanceId, String.valueOf(data(second).get("instanceId")), "应返回首次实例 ID");
+        FlowInstance unchanged = flowInstanceMapper.selectById(Long.parseLong(instanceId));
+        assertEquals(ADMIN, unchanged.getInitiatorId().longValue(), "幂等命中不重新解析发起人，实例发起人仍为 admin");
+    }
+
     // ------------------------------------------------------------------ helpers
 
     private String adminToken() {
@@ -376,6 +564,30 @@ class OpenApiTest {
         req.put("formData", formData);
         req.put("idempotencyKey", idempotencyKey);
         return req;
+    }
+
+    private Map<String, Object> createReq(String flowCode, String title, Map<String, Object> formData,
+                                          String idempotencyKey, String initiatorId, String initiatorUsername) {
+        Map<String, Object> req = createReq(flowCode, title, formData, idempotencyKey);
+        if (initiatorId != null) {
+            req.put("initiatorId", initiatorId);
+        }
+        if (initiatorUsername != null) {
+            req.put("initiatorUsername", initiatorUsername);
+        }
+        return req;
+    }
+
+    private FlowTask firstPending(List<FlowTask> tasks) {
+        if (tasks == null) {
+            return null;
+        }
+        for (FlowTask task : tasks) {
+            if (task.getTaskStatus() != null && task.getTaskStatus().intValue() == 0) {
+                return task;
+            }
+        }
+        return null;
     }
 
     private Map<String, Object> leaveFormData(double days) {

@@ -13,9 +13,15 @@
     python3 scripts/open-client.py create --app-key leave-app --app-secret <secret> \
         --flow-code leave_flow --idempotency-key demo-001 --title "开放接口发起" \
         --form-data '{"leaveType":"personal","startDate":"2026-12-16","endDate":"2026-12-17","days":2,"reason":"联调"}'
+    # 指定发起人（可选；不传回退应用默认发起人；两个都传需指向同一用户）
+    python3 scripts/open-client.py create --app-key leave-app --app-secret <secret> \
+        --flow-code leave_flow --idempotency-key demo-002 --initiator-id 1004
+    python3 scripts/open-client.py create --app-key leave-app --app-secret <secret> \
+        --flow-code leave_flow --idempotency-key demo-003 --initiator-username zhang.lei
     python3 scripts/open-client.py query  --app-key leave-app --app-secret <secret> --instance-no AP20261215000001
 
-重复执行同一条 create（同 --idempotency-key）会返回首次创建的同一实例（幂等）。
+重复执行同一条 create（同 --idempotency-key）会返回首次创建的同一实例（幂等），
+且幂等命中不会重新解析本次传入的发起人字段。
 --verbose 会打印请求头、待签串前缀与完整请求体，便于对账。
 """
 
@@ -100,6 +106,10 @@ def main() -> int:
     parser.add_argument("--idempotency-key", default=None, help="幂等键；缺省用随机值（重复执行请显式指定）")
     parser.add_argument("--title", default=None, help="审批标题")
     parser.add_argument("--form-data", default=None, help="表单数据 JSON 字符串")
+    parser.add_argument("--initiator-id", default=None,
+                        help="发起人用户ID（可选，纯数字，如 1004；与 --initiator-username 同时传时优先）")
+    parser.add_argument("--initiator-username", default=None,
+                        help="发起人登录账号（可选，如 zhang.lei；仅在未传 --initiator-id 时生效）")
     parser.add_argument("--instance-no", default=None, help="query 命令的实例单号")
     parser.add_argument("--seconds", action="store_true", help="X-Timestamp 使用 10 位秒（默认 13 位毫秒）")
     parser.add_argument("--verbose", action="store_true", help="打印待签串与请求头")
@@ -132,6 +142,11 @@ def main() -> int:
         "formData": form_data,
         "idempotencyKey": args.idempotency_key,
     }
+    # 可选发起人字段：只有显式传入才写进 payload，都不传时完全保持原请求体（回退应用默认发起人）
+    if args.initiator_id:
+        args.payload["initiatorId"] = args.initiator_id
+    if args.initiator_username:
+        args.payload["initiatorUsername"] = args.initiator_username
     return call("POST", base + "/open/v1/instances", args)
 
 

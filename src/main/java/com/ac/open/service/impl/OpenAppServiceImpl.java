@@ -8,6 +8,7 @@ import com.ac.common.web.ResultCode;
 import com.ac.open.callback.OpenCallbackDispatcher;
 import com.ac.open.dto.OpenAppCreateReq;
 import com.ac.open.dto.OpenAppSecretVO;
+import com.ac.open.dto.OpenAppUpdateReq;
 import com.ac.open.dto.OpenAppVO;
 import com.ac.open.dto.OpenCallbackLogVO;
 import com.ac.open.entity.OpenApp;
@@ -16,6 +17,7 @@ import com.ac.open.mapper.OpenAppMapper;
 import com.ac.open.mapper.OpenCallbackLogMapper;
 import com.ac.open.service.OpenAppService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -118,6 +120,43 @@ public class OpenAppServiceImpl implements OpenAppService {
     }
 
     @Override
+    public void update(Long id, OpenAppUpdateReq req) {
+        if (req == null) {
+            throw invalid("请求体不能为空");
+        }
+        String appName = trim(req.getAppName());
+        if (appName.isEmpty()) {
+            throw invalid("appName 不能为空");
+        }
+        if (appName.length() > 100) {
+            throw invalid("appName 长度不能超过 100");
+        }
+        String callbackUrl = trim(req.getCallbackUrl());
+        if (!callbackUrl.isEmpty() && !(callbackUrl.startsWith("http://") || callbackUrl.startsWith("https://"))) {
+            throw invalid("callbackUrl 必须以 http:// 或 https:// 开头");
+        }
+        if (callbackUrl.length() > 500) {
+            throw invalid("callbackUrl 长度不能超过 500");
+        }
+        String remark = trim(req.getRemark());
+        if (remark.length() > 255) {
+            throw invalid("remark 长度不能超过 255");
+        }
+        OpenApp app = require(id);
+        // 只写 appName / callbackUrl / remark：appKey、appSecret、status 一律不动；
+        // 空 callbackUrl / remark 需要真正清成 NULL，LambdaUpdateWrapper 显式 set 才不会被 NOT_NULL 策略跳过。
+        LambdaUpdateWrapper<OpenApp> update = new LambdaUpdateWrapper<OpenApp>();
+        update.eq(OpenApp::getId, id)
+                .set(OpenApp::getAppName, appName)
+                .set(OpenApp::getCallbackUrl, callbackUrl.isEmpty() ? null : callbackUrl)
+                .set(OpenApp::getRemark, remark.isEmpty() ? null : remark)
+                .set(OpenApp::getUpdatedTime, LocalDateTime.now());
+        openAppMapper.update(null, update);
+        log.info("[open-app] 修改应用 appKey={} appName={} callbackUrl={}", app.getAppKey(), appName,
+                callbackUrl.isEmpty() ? null : callbackUrl);
+    }
+
+    @Override
     public OpenAppSecretVO resetSecret(Long id) {
         OpenApp app = require(id);
         String secret = newSecret();
@@ -133,6 +172,18 @@ public class OpenAppServiceImpl implements OpenAppService {
         app.setStatus(Integer.valueOf(0));
         openAppMapper.updateById(app);
         log.info("[open-app] 停用应用 appKey={}", app.getAppKey());
+    }
+
+    @Override
+    public void enable(Long id) {
+        OpenApp app = require(id);
+        if (Integer.valueOf(1).equals(app.getStatus())) {
+            // 幂等：已启用时不再写库，直接视为成功
+            return;
+        }
+        app.setStatus(Integer.valueOf(1));
+        openAppMapper.updateById(app);
+        log.info("[open-app] 启用应用 appKey={}", app.getAppKey());
     }
 
     @Override

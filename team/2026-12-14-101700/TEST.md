@@ -444,6 +444,33 @@
 | H2 演示服务 | 重启后 ping=200，日志 0 ERROR |
 | 工程清理 | 已删除根目录开发期日志、临时验证脚本、logs/、tools/、空 backend/、旧 data/；scripts/ 仅保留 4 个演示/压测脚本；新增 .dockerignore 与 .gitignore |
 
+## 32. 第三十轮（开放应用编辑/启用）
+
+| 用例 | 结果 |
+| --- | --- |
+| 新建测试应用 | code=0 |
+| PUT /open-apps/{id} 修改名称/回调地址/备注 | code=0，列表回读为新值 |
+| 停用后列表 status | 0 |
+| 启用后列表 status | 1 |
+| 非法 callbackUrl（ftp://） | 40001 callbackUrl 必须以 http:// 或 https:// 开头 |
+| 服务端 openapp.js | 含 submitEdit（2 处）与 openAppEnable |
+| 全量单测 | Tests run: 213, Failures: 0 |
+| 服务 | ping=200，测试应用已清理 |
+
+## 33. 第三十一轮（OpenAPI 发起人字段）
+
+| 用例 | 结果 |
+| --- | --- |
+| initiatorId=1004 | 实例发起人=王芳、部门=技术部，首节点待办落到张雷（DEPT_LEADER 按发起人部门解析） |
+| initiatorUsername=zhang.lei | 实例发起人=张雷 |
+| 不传发起人 | 回退默认 admin（兼容老调用） |
+| initiatorId=999999 | 40001 发起人不存在或已停用：999999 |
+| id 与 username 冲突 | 40001 initiatorId 与 initiatorUsername 指向不同用户 |
+| initiatorId 非数字 | 40001 initiatorId 必须为数字用户ID |
+| 全量单测 | Tests run: 220, Failures: 0 |
+| 文档/脚本 | docs/open-api.md 已补字段说明；scripts/open-client.py 支持 --initiator-id / --initiator-username |
+| 服务 | ping=200，测试数据已清理 |
+
 ## 6. 未实跑项（如实标注）
 
 1. **浏览器端人工走查**：宿主沙箱限制 headless Chrome/Edge 启动（mojo 命名管道拒绝访问），未做真实浏览器 Console/Network 检查；替代验证为静态资源 200 + 全部 JS 通过 node --check + vendor Vue 编译器对 7 个组件模板编译通过。
